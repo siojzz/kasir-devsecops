@@ -1,14 +1,27 @@
 
+:root {
+  font-family: Arial, Helvetica, sans-serif;
+  color: #292b26;
+  background: #f5f0e6;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
 * {
   box-sizing: border-box;
 }
 
-body {
+html,
+body,
+#root {
+  width: 100%;
+  min-height: 100%;
   margin: 0;
-  font-family: Arial, sans-serif;
-  color: #252525;
 }
 
-input, button {
-  font-family: inherit;
+body {
+  min-width: 320px;
+  min-height: 100vh;
 }
