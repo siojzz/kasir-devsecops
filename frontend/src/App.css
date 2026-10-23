@@ -1,18 +1,22 @@
 
-#root {
-  width: 100%;
-  min-height: 100vh;
-  margin: 0;
-  padding: 0;
+.preview-menu {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  background: #fffdf8;
+  border-bottom: 1px solid #e4dfd3;
 }
 
-* {
-  box-sizing: border-box;
+.preview-menu button {
+  padding: 9px 15px;
+  border: none;
+  border-radius: 5px;
+  background: #737b4c;
+  color: white;
+  cursor: pointer;
 }
 
-html,
-body {
-  width: 100%;
-  min-height: 100%;
-  margin: 0;
+.preview-menu button:hover {
+  background: #60683f;
 }
