@@ -1,7 +1,6 @@
-
 import { useState } from "react";
 import {
-  transactions,
+  transactions as sampleTransactions,
   getTransactionTotal,
 } from "../data/transactions.js";
 import "./transactionHistory.css";
@@ -17,12 +16,13 @@ function formatPrice(value) {
 export default function TransactionHistory({
   role = "KASIR",
   cashierId = 2,
+  transactions: transactionData = sampleTransactions,
 }) {
   const [search, setSearch] = useState("");
   const [date, setDate] = useState("");
   const [selectedId, setSelectedId] = useState(null);
 
-  const allowedTransactions = transactions.filter(
+  const allowedTransactions = transactionData.filter(
     (transaction) =>
       role === "ADMIN" || transaction.cashierId === cashierId
   );

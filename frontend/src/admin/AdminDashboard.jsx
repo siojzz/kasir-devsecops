@@ -2,6 +2,7 @@
 import { useState } from "react";
 import CashierAccounts from "./CashierAccounts.jsx";
 import SalesReport from "./SalesReport.jsx";
+import ProductManagement from "./ProductManagement.jsx";
 import "./AdminDashboard.css";
 
 const initialAccounts = [
@@ -19,7 +20,15 @@ const initialAccounts = [
   },
 ];
 
-export default function AdminDashboard({ onOpenHistory }) {
+export default function AdminDashboard({
+  onOpenHistory,
+  products,
+  setProducts,
+  categories,
+  setCategories,
+  stockMovements,
+  onStockChange,
+}) {
   const [page, setPage] = useState("dashboard");
   const [accounts, setAccounts] = useState(initialAccounts);
 
@@ -31,15 +40,10 @@ export default function AdminDashboard({ onOpenHistory }) {
           <p>Admin</p>
         </div>
 
-        <nav
-          className="admin-navigation"
-          aria-label="Navigasi Admin"
-        >
+        <nav className="admin-navigation" aria-label="Navigasi Admin">
           <button
             type="button"
-            className={
-              page === "dashboard" ? "admin-nav-active" : ""
-            }
+            className={page === "dashboard" ? "admin-nav-active" : ""}
             onClick={() => setPage("dashboard")}
           >
             Dashboard
@@ -47,9 +51,7 @@ export default function AdminDashboard({ onOpenHistory }) {
 
           <button
             type="button"
-            className={
-              page === "akun" ? "admin-nav-active" : ""
-            }
+            className={page === "akun" ? "admin-nav-active" : ""}
             onClick={() => setPage("akun")}
           >
             Akun Kasir
@@ -57,17 +59,19 @@ export default function AdminDashboard({ onOpenHistory }) {
 
           <button
             type="button"
-            onClick={onOpenHistory}
-            disabled={!onOpenHistory}
+            className={page === "produk" ? "admin-nav-active" : ""}
+            onClick={() => setPage("produk")}
           >
+            Produk dan Stok
+          </button>
+
+          <button type="button" onClick={onOpenHistory} disabled={!onOpenHistory}>
             Riwayat Transaksi
           </button>
 
           <button
             type="button"
-            className={
-              page === "laporan" ? "admin-nav-active" : ""
-            }
+            className={page === "laporan" ? "admin-nav-active" : ""}
             onClick={() => setPage("laporan")}
           >
             Laporan Penjualan
@@ -83,6 +87,15 @@ export default function AdminDashboard({ onOpenHistory }) {
           />
         ) : page === "laporan" ? (
           <SalesReport />
+        ) : page === "produk" ? (
+          <ProductManagement
+            products={products}
+            setProducts={setProducts}
+            categories={categories}
+            setCategories={setCategories}
+            stockMovements={stockMovements}
+            onStockChange={onStockChange}
+          />
         ) : (
           <>
             <header className="admin-header">
@@ -97,9 +110,7 @@ export default function AdminDashboard({ onOpenHistory }) {
                 <li className="admin-menu-item">
                   <div className="admin-menu-text">
                     <h3>Akun Kasir</h3>
-                    <p>
-                      Tambah, edit, dan nonaktifkan akun kasir.
-                    </p>
+                    <p>Tambah, edit, dan nonaktifkan akun kasir.</p>
                   </div>
 
                   <button
@@ -114,23 +125,22 @@ export default function AdminDashboard({ onOpenHistory }) {
                 <li className="admin-menu-item">
                   <div className="admin-menu-text">
                     <h3>Produk dan Stok</h3>
-                    <p>
-                      Pengelolaan produk, kategori, harga,
-                      dan stok.
-                    </p>
+                    <p>Pengelolaan produk, kategori, harga, dan stok.</p>
                   </div>
 
-                  <span className="admin-pending">
-                    Belum tersedia
-                  </span>
+                  <button
+                    type="button"
+                    className="admin-open-button"
+                    onClick={() => setPage("produk")}
+                  >
+                    Buka
+                  </button>
                 </li>
 
                 <li className="admin-menu-item">
                   <div className="admin-menu-text">
                     <h3>Riwayat Transaksi</h3>
-                    <p>
-                      Lihat transaksi dan cetak ulang struk.
-                    </p>
+                    <p>Lihat transaksi dan cetak ulang struk.</p>
                   </div>
 
                   {onOpenHistory ? (
@@ -142,19 +152,14 @@ export default function AdminDashboard({ onOpenHistory }) {
                       Buka
                     </button>
                   ) : (
-                    <span className="admin-pending">
-                      Belum tersedia
-                    </span>
+                    <span className="admin-pending">Belum tersedia</span>
                   )}
                 </li>
 
                 <li className="admin-menu-item">
                   <div className="admin-menu-text">
                     <h3>Laporan Penjualan</h3>
-                    <p>
-                      Total penjualan, jumlah transaksi,
-                      dan unit terjual.
-                    </p>
+                    <p>Total penjualan, jumlah transaksi, dan unit terjual.</p>
                   </div>
 
                   <button
