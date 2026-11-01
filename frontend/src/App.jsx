@@ -3,20 +3,19 @@ import { useState } from "react";
 import Login from "./Login.jsx";
 import ProductList from "./components/Productlist.jsx";
 import TransactionHistory from "./components/TransactionHistory.jsx";
+import AdminDashboard from "./admin/AdminDashboard.jsx";
 import "./App.css";
 
 function App() {
-  // Menentukan halaman yang sedang ditampilkan
   const [halaman, setHalaman] = useState("login");
 
   return (
     <>
-      {/* Navigasi sementara untuk preview frontend */}
-      <nav className="preview-menu" aria-label="Navigasi halaman">
+      {/* Navigasi sementara selama pengembangan frontend */}
+      <nav className="preview-menu" aria-label="Navigasi preview">
         <button
           type="button"
           onClick={() => setHalaman("login")}
-          aria-pressed={halaman === "login"}
         >
           Login
         </button>
@@ -24,7 +23,6 @@ function App() {
         <button
           type="button"
           onClick={() => setHalaman("produk")}
-          aria-pressed={halaman === "produk"}
         >
           Daftar Produk
         </button>
@@ -32,24 +30,37 @@ function App() {
         <button
           type="button"
           onClick={() => setHalaman("riwayat")}
-          aria-pressed={halaman === "riwayat"}
         >
-          Riwayat Transaksi
+          Riwayat Kasir
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setHalaman("admin")}
+        >
+          Dashboard Admin
         </button>
       </nav>
 
-      {/* Halaman Login */}
       {halaman === "login" && <Login />}
 
-      {/* Halaman Daftar Produk */}
       {halaman === "produk" && <ProductList />}
 
-      {/* Halaman Riwayat Transaksi */}
       {halaman === "riwayat" && (
         <TransactionHistory
           role="KASIR"
           cashierId={2}
         />
+      )}
+
+      {halaman === "admin" && (
+        <AdminDashboard
+          onOpenHistory={() => setHalaman("riwayat-admin")}
+        />
+      )}
+
+      {halaman === "riwayat-admin" && (
+        <TransactionHistory role="ADMIN" />
       )}
     </>
   );
