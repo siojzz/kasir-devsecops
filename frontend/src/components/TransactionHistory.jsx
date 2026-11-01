@@ -1,46 +1,10 @@
 
 import { useState } from "react";
+import {
+  transactions,
+  getTransactionTotal,
+} from "../data/transactions.js";
 import "./transactionHistory.css";
-
-// Data sementara untuk tampilan frontend
-const transactions = [
-  {
-    id: 1,
-    code: "TRX-001",
-    date: "2026-10-23",
-    cashierId: 2,
-    cashier: "Kasir A",
-    items: [
-      { name: "Americano", quantity: 2, price: 18000 },
-      { name: "Croissant", quantity: 1, price: 15000 },
-    ],
-    payment: 60000,
-  },
-  {
-    id: 2,
-    code: "TRX-002",
-    date: "2026-10-24",
-    cashierId: 3,
-    cashier: "Kasir B",
-    items: [
-      { name: "Nasi Goreng", quantity: 1, price: 28000 },
-      { name: "Matcha Latte", quantity: 1, price: 25000 },
-    ],
-    payment: 100000,
-  },
-  {
-    id: 3,
-    code: "TRX-003",
-    date: "2026-10-25",
-    cashierId: 2,
-    cashier: "Kasir A",
-    items: [
-      { name: "Kopi Susu", quantity: 2, price: 22000 },
-      { name: "French Fries", quantity: 1, price: 15000 },
-    ],
-    payment: 100000,
-  },
-];
 
 function formatPrice(value) {
   return new Intl.NumberFormat("id-ID", {
@@ -48,13 +12,6 @@ function formatPrice(value) {
     currency: "IDR",
     maximumFractionDigits: 0,
   }).format(value);
-}
-
-function getTotal(transaction) {
-  return transaction.items.reduce(
-    (total, item) => total + item.price * item.quantity,
-    0
-  );
 }
 
 export default function TransactionHistory({
@@ -65,7 +22,6 @@ export default function TransactionHistory({
   const [date, setDate] = useState("");
   const [selectedId, setSelectedId] = useState(null);
 
-  // Kasir hanya melihat transaksi miliknya
   const allowedTransactions = transactions.filter(
     (transaction) =>
       role === "ADMIN" || transaction.cashierId === cashierId
@@ -86,6 +42,12 @@ export default function TransactionHistory({
   const selectedTransaction = filteredTransactions.find(
     (transaction) => transaction.id === selectedId
   );
+
+  function resetFilter() {
+    setSearch("");
+    setDate("");
+    setSelectedId(null);
+  }
 
   return (
     <main className="history-page">
@@ -113,24 +75,24 @@ export default function TransactionHistory({
               type="search"
               placeholder="Cari nomor transaksi..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(event) =>
+                setSearch(event.target.value)
+              }
               aria-label="Cari nomor transaksi"
             />
 
             <input
               type="date"
               value={date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={(event) =>
+                setDate(event.target.value)
+              }
               aria-label="Filter tanggal transaksi"
             />
 
             <button
               type="button"
-              onClick={() => {
-                setSearch("");
-                setDate("");
-                setSelectedId(null);
-              }}
+              onClick={resetFilter}
             >
               Reset
             </button>
@@ -156,16 +118,24 @@ export default function TransactionHistory({
                     <td className="history-code">
                       {transaction.code}
                     </td>
+
                     <td>{transaction.date}</td>
+
                     <td>{transaction.cashier}</td>
+
                     <td>
-                      {formatPrice(getTotal(transaction))}
+                      {formatPrice(
+                        getTransactionTotal(transaction)
+                      )}
                     </td>
+
                     <td>
                       <button
                         type="button"
                         className="history-detail-btn"
-                        onClick={() => setSelectedId(transaction.id)}
+                        onClick={() =>
+                          setSelectedId(transaction.id)
+                        }
                       >
                         Lihat Detail
                       </button>
@@ -174,7 +144,10 @@ export default function TransactionHistory({
                 ))
               ) : (
                 <tr>
-                  <td colSpan="5" className="history-empty">
+                  <td
+                    colSpan="5"
+                    className="history-empty"
+                  >
                     Transaksi tidak ditemukan.
                   </td>
                 </tr>
@@ -202,9 +175,17 @@ export default function TransactionHistory({
             <p>Contoh struk - belum terhubung database</p>
 
             <div className="history-receipt-info">
-              <p>No. Transaksi: {selectedTransaction.code}</p>
-              <p>Tanggal: {selectedTransaction.date}</p>
-              <p>Kasir: {selectedTransaction.cashier}</p>
+              <p>
+                No. Transaksi: {selectedTransaction.code}
+              </p>
+
+              <p>
+                Tanggal: {selectedTransaction.date}
+              </p>
+
+              <p>
+                Kasir: {selectedTransaction.cashier}
+              </p>
             </div>
 
             <table className="history-detail-table">
@@ -218,16 +199,25 @@ export default function TransactionHistory({
               </thead>
 
               <tbody>
-                {selectedTransaction.items.map((item, index) => (
-                  <tr key={index}>
-                    <td>{item.name}</td>
-                    <td>{item.quantity}</td>
-                    <td>{formatPrice(item.price)}</td>
-                    <td>
-                      {formatPrice(item.price * item.quantity)}
-                    </td>
-                  </tr>
-                ))}
+                {selectedTransaction.items.map(
+                  (item, index) => (
+                    <tr key={index}>
+                      <td>{item.name}</td>
+
+                      <td>{item.quantity}</td>
+
+                      <td>
+                        {formatPrice(item.price)}
+                      </td>
+
+                      <td>
+                        {formatPrice(
+                          item.price * item.quantity
+                        )}
+                      </td>
+                    </tr>
+                  )
+                )}
               </tbody>
             </table>
 
@@ -235,21 +225,29 @@ export default function TransactionHistory({
               <p>
                 <span>Total</span>
                 <strong>
-                  {formatPrice(getTotal(selectedTransaction))}
+                  {formatPrice(
+                    getTransactionTotal(selectedTransaction)
+                  )}
                 </strong>
               </p>
+
               <p>
                 <span>Pembayaran</span>
                 <span>
-                  {formatPrice(selectedTransaction.payment)}
+                  {formatPrice(
+                    selectedTransaction.payment
+                  )}
                 </span>
               </p>
+
               <p>
                 <span>Kembalian</span>
                 <span>
                   {formatPrice(
                     selectedTransaction.payment -
-                    getTotal(selectedTransaction)
+                      getTransactionTotal(
+                        selectedTransaction
+                      )
                   )}
                 </span>
               </p>
