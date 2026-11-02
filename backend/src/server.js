@@ -13,6 +13,8 @@ const express = require('express')
 const cookieParser = require('cookie-parser')
 const pool = require('./config/db')
 const authRoutes = require('./modules/auth/auth.routes')
+const productRoutes = require('./modules/products/products.routes')
+const transactionRoutes = require('./modules/sales/transactions.routes')
 
 const app = express()
 
@@ -32,7 +34,6 @@ app.use('/api', (_req, res, next) => {
   next()
 })
 
-// Backend API A: Login, Logout, Session
 app.use('/api/auth', authRoutes)
 
 // Pemeriksaan server dan PostgreSQL
@@ -41,6 +42,10 @@ app.get('/api/health', async (_req, res) => {
   res.json({ status: 'ok' })
 })
 
+// Backend API A: Produk, Kategori, dan Stok
+app.use('/api', productRoutes)
+// Backend API B: Penjualan dan Transaksi
+app.use('/api', transactionRoutes)
 // Penanganan error
 app.use((err, _req, res, _next) => {
   console.error('API error:', err.code || err.name)
