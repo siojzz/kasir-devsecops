@@ -1,0 +1,77 @@
+
+name: OWASP ZAP - Baseline Scan
+
+on:
+  push:
+    branches:
+      - main
+      - feature/devsecops-security-pipeline
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  zap-baseline:
+    name: ZAP Baseline DAST
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run ZAP Baseline Scan
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/zap-results"
+          chmod 777 "$RUNNER_TEMP/zap-results"
+
+          (
+            cd frontend
+            npm run dev -- --host 0.0.0.0 --port 5173 --strictPort
+          ) > "$RUNNER_TEMP/vite.log" 2>&1 &
+
+          for attempt in $(seq 1 30); do
+            if curl -fs http://127.0.0.1:5173/ >/dev/null 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+
+          curl -fsS http://127.0.0.1:5173/ >/dev/null || {
+            cat "$RUNNER_TEMP/vite.log"
+            exit 1
+          }
+
+          docker run --rm --network host \
+            -v "$RUNNER_TEMP/zap-results:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py \
+            -t http://127.0.0.1:5173/ \
+            -m 1 \
+            -I \
+            -r zap-report.html \
+            -J zap-report.json
+
+      - name: Upload ZAP reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: zap-baseline-reports
+          path: ${{ runner.temp }}/zap-results/
+          if-no-files-found: warn
