@@ -15,7 +15,8 @@ const pool = require('./config/db')
 const authRoutes = require('./modules/auth/auth.routes')
 const productRoutes = require('./modules/products/products.routes')
 const transactionRoutes = require('./modules/sales/transactions.routes')
-
+const { loadSession } = require('./modules/auth/authMiddleware')
+const accountRoutes = require('./modules/admin/accounts.routes')
 const app = express()
 
 app.disable('x-powered-by')
@@ -35,6 +36,7 @@ app.use('/api', (_req, res, next) => {
 })
 
 app.use('/api/auth', authRoutes)
+app.use('/api/admin', loadSession, accountRoutes)
 
 // Pemeriksaan server dan PostgreSQL
 app.get('/api/health', async (_req, res) => {
