@@ -13,6 +13,8 @@ const express = require('express')
 const cookieParser = require('cookie-parser')
 const pool = require('./config/db')
 const authRoutes = require('./modules/auth/auth.routes')
+const { loadSession } = require('./modules/auth/authMiddleware')
+const accountRoutes = require('./modules/admin/accounts.routes')
 
 const app = express()
 
@@ -34,6 +36,7 @@ app.use('/api', (_req, res, next) => {
 
 // Backend API A: Login, Logout, Session
 app.use('/api/auth', authRoutes)
+app.use('/api/admin', loadSession, accountRoutes)
 
 // Pemeriksaan server dan PostgreSQL
 app.get('/api/health', async (_req, res) => {
