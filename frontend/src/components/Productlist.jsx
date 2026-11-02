@@ -2,25 +2,6 @@
 import { useState } from "react";
 import "./products.css";
 
-const products = [
-  { id: 1, name: "Americano", category: "Coffee", price: 18000, stock: 25 },
-  { id: 2, name: "Kopi Susu", category: "Coffee", price: 22000, stock: 18 },
-  { id: 3, name: "Matcha Latte", category: "Non-Coffee", price: 25000, stock: 12 },
-  { id: 4, name: "Chocolate", category: "Non-Coffee", price: 23000, stock: 8 },
-  { id: 5, name: "Nasi Goreng", category: "Main Course", price: 28000, stock: 10 },
-  { id: 6, name: "Chicken Rice", category: "Main Course", price: 30000, stock: 7 },
-  { id: 7, name: "French Fries", category: "Snack", price: 15000, stock: 20 },
-  { id: 8, name: "Croissant", category: "Snack", price: 15000, stock: 0 },
-];
-
-const categories = [
-  "Semua",
-  "Coffee",
-  "Non-Coffee",
-  "Main Course",
-  "Snack",
-];
-
 function formatPrice(price) {
   return new Intl.NumberFormat("id-ID", {
     style: "currency",
@@ -29,10 +10,15 @@ function formatPrice(price) {
   }).format(price);
 }
 
-export default function ProductList() {
+export default function ProductList({
+  products = [],
+  categories = [],
+}) {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("Semua");
   const [stockFilter, setStockFilter] = useState("Semua Stok");
+
+  const categoryOptions = ["Semua", ...categories];
 
   const filteredProducts = products.filter((product) => {
     const keyword = search.trim().toLowerCase();
@@ -87,12 +73,16 @@ export default function ProductList() {
 
             <select
               value={selectedCategory}
-              onChange={(event) => setSelectedCategory(event.target.value)}
+              onChange={(event) =>
+                setSelectedCategory(event.target.value)
+              }
               aria-label="Filter kategori produk"
             >
-              {categories.map((category) => (
+              {categoryOptions.map((category) => (
                 <option key={category} value={category}>
-                  {category === "Semua" ? "Semua Kategori" : category}
+                  {category === "Semua"
+                    ? "Semua Kategori"
+                    : category}
                 </option>
               ))}
             </select>
