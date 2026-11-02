@@ -15,6 +15,8 @@ const pool = require('./config/db')
 const authRoutes = require('./modules/auth/auth.routes')
 const productRoutes = require('./modules/products/products.routes')
 const transactionRoutes = require('./modules/sales/transactions.routes')
+const historyRoutes = require('./modules/sales/history.routes')
+const reportsRoutes = require('./modules/sales/reports.routes')
 const { loadSession } = require('./modules/auth/authMiddleware')
 const accountRoutes = require('./modules/admin/accounts.routes')
 const app = express()
@@ -37,6 +39,7 @@ app.use('/api', (_req, res, next) => {
 
 app.use('/api/auth', authRoutes)
 app.use('/api/admin', loadSession, accountRoutes)
+app.use('/api/admin/reports', loadSession, reportsRoutes)
 
 // Pemeriksaan server dan PostgreSQL
 app.get('/api/health', async (_req, res) => {
@@ -48,6 +51,8 @@ app.get('/api/health', async (_req, res) => {
 app.use('/api', productRoutes)
 // Backend API B: Penjualan dan Transaksi
 app.use('/api', transactionRoutes)
+// Menambah GET riwayat/detail tanpa mengubah POST transaksi milik Rey.
+app.use('/api/transactions', loadSession, historyRoutes)
 // Penanganan error
 app.use((err, _req, res, _next) => {
   console.error('API error:', err.code || err.name)

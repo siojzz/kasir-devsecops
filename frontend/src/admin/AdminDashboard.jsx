@@ -1,7 +1,7 @@
 
 import { useState } from "react";
-import CashierAccounts from "./CashierAccounts.jsx";
-import SalesReport from "./SalesReport.jsx";
+import CashierAccounts from "./CashierAccountsLive.jsx";
+import SalesReport from "./SalesReportLive.jsx";
 import ProductManagement from "./ProductManagement.jsx";
 import "./AdminDashboard.css";
 
@@ -89,6 +89,7 @@ export default function AdminDashboard({
           <CashierAccounts
             accounts={accounts}
             setAccounts={setAccounts}
+            csrfToken={csrfToken}
           />
         ) : page === "laporan" ? (
           <SalesReport />
