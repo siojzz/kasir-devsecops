@@ -1,4 +1,5 @@
-import { useState } from "react";
+
+import { useRef, useState } from "react";
 import "./cashier.css";
 
 function formatPrice(price) {
@@ -6,7 +7,7 @@ function formatPrice(price) {
     style: "currency",
     currency: "IDR",
     maximumFractionDigits: 0,
-  }).format(price);
+  }).format(Number(price) || 0);
 }
 
 function formatDate(date) {
@@ -17,10 +18,18 @@ function formatDate(date) {
   });
 }
 
+function createIdempotencyKey() {
+  return (
+    globalThis.crypto?.randomUUID?.() ||
+    `trx-${Date.now()}-${Math.random().toString(16).slice(2)}`
+  );
+}
+
 export default function CashierPage({
   products,
   categories,
-  onCreateTransaction,
+  csrfToken,
+  onRefreshProducts,
 }) {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("Semua");
@@ -28,6 +37,11 @@ export default function CashierPage({
   const [paid, setPaid] = useState("");
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [completedTransaction, setCompletedTransaction] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [checkoutError, setCheckoutError] = useState("");
+
+  // Key tetap sama jika request perlu dicoba ulang.
+  const idempotencyKeyRef = useRef(null);
 
   const categoryOptions = ["Semua", ...categories];
 
@@ -54,19 +68,31 @@ export default function CashierPage({
 
   const paidAmount = Number(paid) || 0;
   const change = paidAmount - total;
-  const canCheckout = cart.length > 0 && paidAmount >= total;
+  const canCheckout =
+    cart.length > 0 &&
+    Number.isSafeInteger(paidAmount) &&
+    paidAmount >= total;
+
+  function resetRequestKey() {
+    idempotencyKeyRef.current = null;
+    setCheckoutError("");
+  }
 
   function addToCart(product) {
+    if (product.stock <= 0) return;
+
+    const existing = cart.find((item) => item.id === product.id);
+
+    if (existing && existing.quantity >= product.stock) return;
+
+    resetRequestKey();
+
     setCart((currentCart) => {
-      const existing = currentCart.find(
+      const currentItem = currentCart.find(
         (item) => item.id === product.id
       );
 
-      if (existing) {
-        if (existing.quantity >= product.stock) {
-          return currentCart;
-        }
-
+      if (currentItem) {
         return currentCart.map((item) =>
           item.id === product.id
             ? { ...item, quantity: item.quantity + 1 }
@@ -74,18 +100,24 @@ export default function CashierPage({
         );
       }
 
-      if (product.stock <= 0) return currentCart;
-
       return [...currentCart, { ...product, quantity: 1 }];
     });
   }
 
   function updateQuantity(id, amount) {
+    resetRequestKey();
+
     setCart((currentCart) =>
       currentCart
         .map((item) =>
           item.id === id
-            ? { ...item, quantity: item.quantity + amount }
+            ? {
+                ...item,
+                quantity: Math.min(
+                  item.quantity + amount,
+                  item.stock
+                ),
+              }
             : item
         )
         .filter((item) => item.quantity > 0)
@@ -93,35 +125,102 @@ export default function CashierPage({
   }
 
   function removeFromCart(id) {
+    resetRequestKey();
     setCart((currentCart) =>
       currentCart.filter((item) => item.id !== id)
     );
   }
 
-  function confirmPurchase() {
-    if (!canCheckout || !onCreateTransaction) return;
-
-    const transaction = onCreateTransaction({
-     items: cart.map((item) => ({
-  productId: item.id,
-  name: item.name,
-  quantity: item.quantity,
-  price: item.price,
-})),
-      payment: paidAmount,
-    });
-
-    setCompletedTransaction(transaction);
+  function clearCart() {
+    resetRequestKey();
     setCart([]);
     setPaid("");
-    setShowConfirmation(false);
   }
 
+  // Mengirim transaksi ke backend.
+  async function confirmPurchase() {
+    if (!canCheckout || isSubmitting) return;
+
+    if (!csrfToken) {
+      setCheckoutError("Token keamanan tidak tersedia. Silakan login ulang.");
+      return;
+    }
+
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = createIdempotencyKey();
+    }
+
+    setIsSubmitting(true);
+    setCheckoutError("");
+
+    try {
+      const response = await fetch("/api/transactions", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "x-csrf-token": csrfToken,
+          "Idempotency-Key": idempotencyKeyRef.current,
+        },
+        body: JSON.stringify({
+          items: cart.map((item) => ({
+            productId: item.id,
+            quantity: item.quantity,
+          })),
+          payment: paidAmount,
+        }),
+      });
+
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(
+          result?.message || "Transaksi gagal diproses."
+        );
+      }
+
+      if (!result?.data) {
+        throw new Error("Server tidak mengembalikan data transaksi.");
+      }
+
+      // Data struk berasal dari response backend.
+      setCompletedTransaction(result.data);
+      setCart([]);
+      setPaid("");
+      setShowConfirmation(false);
+      idempotencyKeyRef.current = null;
+
+      // Memuat ulang stok dari database setelah transaksi berhasil.
+      if (onRefreshProducts) {
+        try {
+          await onRefreshProducts();
+        } catch (error) {
+          console.error("Gagal memperbarui katalog:", error);
+        }
+      }
+    } catch (error) {
+      setCheckoutError(
+        error.message || "Tidak dapat menghubungi server."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  // Tampilan struk setelah transaksi berhasil.
   if (completedTransaction) {
-    const transactionTotal = completedTransaction.items.reduce(
-      (sum, item) => sum + item.price * item.quantity,
-      0
-    );
+    const transactionTotal =
+      completedTransaction.total !== undefined
+        ? Number(completedTransaction.total)
+        : completedTransaction.items.reduce(
+            (sum, item) => sum + item.price * item.quantity,
+            0
+          );
+
+    const transactionChange =
+      completedTransaction.change !== undefined
+        ? Number(completedTransaction.change)
+        : Number(completedTransaction.payment) - transactionTotal;
 
     return (
       <main className="cashier-page receipt-result-page">
@@ -187,7 +286,7 @@ export default function CashierPage({
                   </td>
                   <td>{item.quantity}</td>
                   <td>
-                    {formatPrice(item.price * item.quantity)}
+                    {formatPrice(item.subtotal ?? item.price * item.quantity)}
                   </td>
                 </tr>
               ))}
@@ -207,9 +306,7 @@ export default function CashierPage({
 
             <p>
               <span>Kembalian</span>
-              <strong>
-                {formatPrice(completedTransaction.payment - transactionTotal)}
-              </strong>
+              <strong>{formatPrice(transactionChange)}</strong>
             </p>
           </div>
 
@@ -220,7 +317,7 @@ export default function CashierPage({
         </section>
 
         <p className="cashier-note">
-          Transaksi ini masih disimpan sementara di frontend.
+          Transaksi berhasil disimpan di database.
         </p>
       </main>
     );
@@ -287,9 +384,11 @@ export default function CashierPage({
                     </span>
 
                     <h3>{product.name}</h3>
+
                     <p className="cashier-product-price">
                       {formatPrice(product.price)}
                     </p>
+
                     <p className="cashier-product-stock">
                       Stok: {availableStock}
                     </p>
@@ -324,11 +423,8 @@ export default function CashierPage({
             <button
               type="button"
               className="clear-cart"
-              disabled={cart.length === 0}
-              onClick={() => {
-                setCart([]);
-                setPaid("");
-              }}
+              disabled={cart.length === 0 || isSubmitting}
+              onClick={clearCart}
             >
               Kosongkan
             </button>
@@ -351,6 +447,7 @@ export default function CashierPage({
                   <div className="cart-item-actions">
                     <button
                       type="button"
+                      disabled={isSubmitting}
                       onClick={() => updateQuantity(item.id, -1)}
                     >
                       −
@@ -360,7 +457,9 @@ export default function CashierPage({
 
                     <button
                       type="button"
-                      disabled={item.quantity >= item.stock}
+                      disabled={
+                        isSubmitting || item.quantity >= item.stock
+                      }
                       onClick={() => updateQuantity(item.id, 1)}
                     >
                       +
@@ -369,6 +468,7 @@ export default function CashierPage({
                     <button
                       type="button"
                       className="remove-item"
+                      disabled={isSubmitting}
                       onClick={() => removeFromCart(item.id)}
                     >
                       Hapus
@@ -398,8 +498,11 @@ export default function CashierPage({
               step="1"
               placeholder="Masukkan nominal pembayaran"
               value={paid}
-              disabled={cart.length === 0}
-              onChange={(event) => setPaid(event.target.value)}
+              disabled={cart.length === 0 || isSubmitting}
+              onChange={(event) => {
+                resetRequestKey();
+                setPaid(event.target.value);
+              }}
             />
 
             <div className="payment-change">
@@ -417,14 +520,22 @@ export default function CashierPage({
               >
                 {canCheckout
                   ? "Nominal pembayaran mencukupi."
-                  : `Uang pembayaran kurang ${formatPrice(-change)}`}
+                  : !Number.isSafeInteger(paidAmount)
+                    ? "Nominal pembayaran harus berupa bilangan bulat."
+                    : `Uang pembayaran kurang ${formatPrice(-change)}`}
+              </p>
+            )}
+
+            {checkoutError && (
+              <p className="payment-insufficient" role="alert">
+                {checkoutError}
               </p>
             )}
 
             <button
               type="button"
               className="cashier-checkout-btn"
-              disabled={!canCheckout}
+              disabled={!canCheckout || isSubmitting}
               onClick={() => setShowConfirmation(true)}
             >
               Proses Pembayaran
@@ -474,10 +585,17 @@ export default function CashierPage({
               </p>
             </div>
 
+            {checkoutError && (
+              <p className="payment-insufficient" role="alert">
+                {checkoutError}
+              </p>
+            )}
+
             <div className="confirmation-actions">
               <button
                 type="button"
                 className="confirmation-cancel"
+                disabled={isSubmitting}
                 onClick={() => setShowConfirmation(false)}
               >
                 Kembali
@@ -486,9 +604,12 @@ export default function CashierPage({
               <button
                 type="button"
                 className="confirmation-submit"
+                disabled={isSubmitting || !canCheckout}
                 onClick={confirmPurchase}
               >
-                Konfirmasi Pembelian
+                {isSubmitting
+                  ? "Menyimpan Transaksi..."
+                  : "Konfirmasi Pembelian"}
               </button>
             </div>
           </section>
@@ -496,7 +617,7 @@ export default function CashierPage({
       )}
 
       <p className="cashier-note">
-        Data produk dan transaksi masih menggunakan data contoh.
+        Data produk berasal dari database. Transaksi akan disimpan ke server.
       </p>
     </main>
   );

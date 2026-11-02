@@ -2,13 +2,14 @@
 import { useState } from 'react'
 import './Login.css'
 
-function Login() {
+function Login({ onLogin }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState({})
   const [message, setMessage] = useState('')
+  const [loading, setLoading] = useState(false)
 
-  const handleSubmit = (e) => {
+  async function handleSubmit(e) {
     e.preventDefault()
 
     const newErrors = {}
@@ -29,8 +30,51 @@ function Login() {
     setErrors(newErrors)
     setMessage('')
 
-    if (Object.keys(newErrors).length === 0) {
-      setMessage('Form valid. Login belum terhubung ke server.')
+    if (Object.keys(newErrors).length > 0) return
+
+    setLoading(true)
+
+    try {
+      // Mengambil token CSRF sebelum login.
+      const csrfResponse = await fetch('/api/auth/csrf', {
+        credentials: 'same-origin'
+      })
+
+      const csrfData = await csrfResponse.json()
+
+      if (!csrfResponse.ok || !csrfData.csrfToken) {
+        throw new Error('Gagal mendapatkan token keamanan')
+      }
+
+      // Mengirim data login ke backend.
+      const loginResponse = await fetch('/api/auth/login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-csrf-token': csrfData.csrfToken
+        },
+        body: JSON.stringify({
+          email: email.trim(),
+          password
+        })
+      })
+
+      const loginData = await loginResponse.json()
+
+      if (!loginResponse.ok) {
+        setMessage(loginData.message || 'Login gagal')
+        return
+      }
+
+      setPassword('')
+      onLogin(loginData.user, loginData.csrfToken)
+    } catch (error) {
+      setMessage(
+        error.message || 'Tidak dapat terhubung ke server'
+      )
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -49,6 +93,7 @@ function Login() {
               placeholder="Masukkan email"
               autoComplete="username"
               value={email}
+              disabled={loading}
               onChange={(e) => {
                 setEmail(e.target.value)
                 setErrors((prev) => ({ ...prev, email: '' }))
@@ -68,6 +113,7 @@ function Login() {
               placeholder="Masukkan password"
               autoComplete="current-password"
               value={password}
+              disabled={loading}
               onChange={(e) => {
                 setPassword(e.target.value)
                 setErrors((prev) => ({ ...prev, password: '' }))
@@ -79,7 +125,9 @@ function Login() {
             )}
           </div>
 
-          <button type="submit">Masuk</button>
+          <button type="submit" disabled={loading}>
+            {loading ? 'Memproses...' : 'Masuk'}
+          </button>
 
           {message && <p className="message">{message}</p>}
         </form>
