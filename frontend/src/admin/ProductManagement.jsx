@@ -7,10 +7,12 @@ function formatPrice(price) {
     style: "currency",
     currency: "IDR",
     maximumFractionDigits: 0,
-  }).format(price);
+  }).format(Number(price) || 0);
 }
 
 function formatDate(date) {
+  if (!date) return "-";
+
   return new Date(date + "T00:00:00").toLocaleDateString("id-ID", {
     day: "2-digit",
     month: "short",
@@ -20,118 +22,230 @@ function formatDate(date) {
 
 export default function ProductManagement({
   products,
-  setProducts,
   categories,
-  setCategories,
+  categoryRecords,
+  csrfToken,
   stockMovements,
   onStockChange,
+  onRefreshProducts,
 }) {
   const [editingId, setEditingId] = useState(null);
   const [newCategory, setNewCategory] = useState("");
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const emptyForm = {
+  const [form, setForm] = useState({
     name: "",
     category: categories[0] || "",
     price: "",
     stock: "0",
     reason: "",
-  };
+  });
 
-  const [form, setForm] = useState(emptyForm);
+  // Request API dengan session dan CSRF token.
+  async function sendRequest(url, method, body) {
+    const headers = {};
 
-  function handleSubmit(event) {
+    if (method !== "GET") {
+      headers["x-csrf-token"] = csrfToken;
+    }
+
+    if (body !== undefined) {
+      headers["Content-Type"] = "application/json";
+    }
+
+    const response = await fetch(url, {
+      method,
+      credentials: "same-origin",
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+
+    const result =
+      response.status === 204
+        ? null
+        : await response.json().catch(() => null);
+
+    if (!response.ok) {
+      throw new Error(
+        result?.message || "Permintaan gagal diproses."
+      );
+    }
+
+    return result;
+  }
+
+  function resetForm() {
+    setEditingId(null);
+    setForm({
+      name: "",
+      category: categories[0] || "",
+      price: "",
+      stock: "0",
+      reason: "",
+    });
+  }
+
+  // Menambah atau memperbarui produk.
+  async function handleSubmit(event) {
     event.preventDefault();
     setError("");
+    setSuccess("");
 
     const name = form.name.trim();
     const price = Number(form.price);
     const stock = Number(form.stock);
+
+    const selectedCategory = categoryRecords.find(
+      (item) => item.name === form.category
+    );
 
     if (!name) {
       setError("Nama produk wajib diisi.");
       return;
     }
 
-    if (!categories.includes(form.category)) {
+    if (!selectedCategory) {
       setError("Silakan pilih kategori yang tersedia.");
       return;
     }
 
-    if (!Number.isFinite(price) || price <= 0) {
-      setError("Harga harus lebih dari 0.");
+    if (
+      !form.price.trim() ||
+      !Number.isSafeInteger(price) ||
+      price <= 0
+    ) {
+      setError("Harga harus berupa bilangan bulat lebih dari 0.");
       return;
     }
 
-    if (!Number.isInteger(stock) || stock < 0) {
+    if (
+      !form.stock.trim() ||
+      !Number.isSafeInteger(stock) ||
+      stock < 0
+    ) {
       setError("Stok harus berupa bilangan bulat dan tidak boleh negatif.");
       return;
     }
 
     const existingProduct = products.find(
-      (product) => product.id === editingId
+      (product) => Number(product.id) === Number(editingId)
     );
 
-    const stockChanged =
-      existingProduct && existingProduct.stock !== stock;
+    const previousStock = existingProduct
+      ? Number(existingProduct.stock)
+      : 0;
 
-    if ((stockChanged || (!existingProduct && stock > 0)) && !form.reason.trim()) {
+    const stockChange = stock - previousStock;
+
+    if (stockChange !== 0 && !form.reason.trim()) {
       setError("Alasan perubahan stok wajib diisi.");
       return;
     }
 
-    if (existingProduct) {
-      setProducts((current) =>
-        current.map((product) =>
-          product.id === editingId
-            ? { ...product, name, category: form.category, price, stock }
-            : product
-        )
-      );
-
-      if (stockChanged) {
-        onStockChange({
-          productId: editingId,
-          productName: name,
-          previousStock: existingProduct.stock,
-          newStock: stock,
-          reason: form.reason.trim(),
-        });
-      }
-    } else {
-      const id =
-        Math.max(0, ...products.map((product) => product.id)) + 1;
-
-      const newProduct = {
-        id,
-        name,
-        category: form.category,
-        price,
-        stock,
-      };
-
-      setProducts((current) => [...current, newProduct]);
-
-      if (stock > 0) {
-        onStockChange({
-          productId: id,
-          productName: name,
-          previousStock: 0,
-          newStock: stock,
-          reason: form.reason.trim(),
-        });
-      }
+    if (!existingProduct && stock > 0 && !form.reason.trim()) {
+      setError("Alasan stok awal wajib diisi.");
+      return;
     }
 
-    setEditingId(null);
-    setForm({
-      ...emptyForm,
-      category: categories[0] || "",
-    });
+    if (!csrfToken) {
+      setError("Token keamanan tidak tersedia. Silakan login ulang.");
+      return;
+    }
+
+    setSaving(true);
+
+    let productDetailsSaved = false;
+
+    try {
+      let productId;
+
+      if (existingProduct) {
+        // Mengubah nama, kategori, dan harga.
+        const result = await sendRequest(
+          `/api/products/${existingProduct.id}`,
+          "PATCH",
+          {
+            name,
+            category_id: Number(selectedCategory.id),
+            price,
+          }
+        );
+
+        productId = result.data.id;
+        productDetailsSaved = true;
+      } else {
+        // Produk baru dibuat dengan stok awal 0.
+        const result = await sendRequest(
+          "/api/products",
+          "POST",
+          {
+            name,
+            category_id: Number(selectedCategory.id),
+            price,
+          }
+        );
+
+        productId = result.data.id;
+        productDetailsSaved = true;
+      }
+
+      // Stok dikelola melalui endpoint terpisah agar tercatat alasannya.
+      if (stockChange !== 0) {
+        try {
+          const stockResult = await sendRequest(
+            `/api/products/${productId}/stock`,
+            "PATCH",
+            {
+              quantity_change: stockChange,
+              reason: form.reason.trim(),
+            }
+          );
+
+          const movement = stockResult.data.movement;
+
+          if (onStockChange) {
+            onStockChange({
+              productId: Number(productId),
+              productName: name,
+              previousStock: Number(movement.stock_before),
+              newStock: Number(stockResult.data.product.stock),
+              reason: movement.reason,
+            });
+          }
+        } catch (stockError) {
+          await onRefreshProducts().catch(() => {});
+
+          throw new Error(
+            `Data produk sudah disimpan, tetapi perubahan stok gagal: ${stockError.message}`
+          );
+        }
+      }
+
+      await onRefreshProducts();
+
+      resetForm();
+      setSuccess(
+        existingProduct
+          ? "Produk berhasil diperbarui."
+          : "Produk berhasil ditambahkan."
+      );
+    } catch (err) {
+      setError(err.message || "Produk gagal disimpan.");
+
+      if (productDetailsSaved) {
+        await onRefreshProducts().catch(() => {});
+      }
+    } finally {
+      setSaving(false);
+    }
   }
 
+  // Mengisi form ketika tombol Edit dipilih.
   function handleEdit(product) {
     setEditingId(product.id);
+
     setForm({
       name: product.name,
       category: product.category,
@@ -139,69 +253,128 @@ export default function ProductManagement({
       stock: String(product.stock),
       reason: "",
     });
+
     setError("");
+    setSuccess("");
   }
 
-  function handleAddCategory(event) {
+  // Menambah kategori ke database.
+  async function handleAddCategory(event) {
     event.preventDefault();
 
     const name = newCategory.trim();
 
-    if (!name) return;
+    if (!name) {
+      setError("Nama kategori wajib diisi.");
+      return;
+    }
 
-    const exists = categories.some(
+    if (categories.some(
       (category) => category.toLowerCase() === name.toLowerCase()
-    );
-
-    if (exists) {
+    )) {
       setError("Kategori tersebut sudah tersedia.");
       return;
     }
 
-    setCategories((current) => [...current, name]);
-    setForm((current) => ({ ...current, category: name }));
-    setNewCategory("");
+    if (!csrfToken) {
+      setError("Token keamanan tidak tersedia. Silakan login ulang.");
+      return;
+    }
+
     setError("");
+    setSuccess("");
+    setSaving(true);
+
+    try {
+      await sendRequest("/api/categories", "POST", { name });
+      await onRefreshProducts();
+
+      setForm((current) => ({
+        ...current,
+        category: name,
+      }));
+
+      setNewCategory("");
+      setSuccess("Kategori berhasil ditambahkan.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
   }
 
-  function handleRemoveCategory(category) {
+  // Menghapus kategori dari database.
+  async function handleRemoveCategory(category) {
+    setError("");
+    setSuccess("");
+
     const isUsed = products.some(
       (product) => product.category === category
     );
 
     if (isUsed) {
-      setError("Kategori tidak bisa dihapus karena masih digunakan produk.");
+      setError(
+        "Kategori tidak bisa dihapus karena masih digunakan produk."
+      );
       return;
     }
 
-    setCategories((current) =>
-      current.filter((item) => item !== category)
+    const record = categoryRecords.find(
+      (item) => item.name === category
     );
 
-    if (form.category === category) {
-      setForm((current) => ({
-        ...current,
-        category: categories.find((item) => item !== category) || "",
-      }));
+    if (!record) {
+      setError("Kategori tidak ditemukan.");
+      return;
     }
 
-    setError("");
+    if (!csrfToken) {
+      setError("Token keamanan tidak tersedia. Silakan login ulang.");
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      await sendRequest(
+        `/api/categories/${record.id}`,
+        "DELETE"
+      );
+
+      await onRefreshProducts();
+
+      if (form.category === category) {
+        const nextCategory = categoryRecords.find(
+          (item) => item.id !== record.id
+        );
+
+        setForm((current) => ({
+          ...current,
+          category: nextCategory?.name || "",
+        }));
+      }
+
+      setSuccess("Kategori berhasil dihapus.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
   }
 
   function cancelEdit() {
-    setEditingId(null);
-    setForm({
-      ...emptyForm,
-      category: categories[0] || "",
-    });
+    resetForm();
     setError("");
+    setSuccess("");
   }
 
   return (
     <div className="product-management">
       <header className="product-management-header">
         <div>
-          <p className="product-management-label">INVENTORY MANAGEMENT</p>
+          <p className="product-management-label">
+            INVENTORY MANAGEMENT
+          </p>
           <h1>Produk dan Stok</h1>
           <p>Kelola informasi produk dan perubahan stok.</p>
         </div>
@@ -209,13 +382,17 @@ export default function ProductManagement({
         <span>{products.length} produk</span>
       </header>
 
+      {/* Form produk */}
       <section className="product-management-section">
         <div className="product-management-title">
           <h2>{editingId ? "Edit Produk" : "Tambah Produk"}</h2>
           <p>Masukkan informasi produk yang ingin dikelola.</p>
         </div>
 
-        <form className="product-management-form" onSubmit={handleSubmit}>
+        <form
+          className="product-management-form"
+          onSubmit={handleSubmit}
+        >
           <div className="product-form-grid">
             <div className="product-form-group">
               <label htmlFor="product-name">Nama Produk</label>
@@ -228,6 +405,7 @@ export default function ProductManagement({
                 }
                 placeholder="Masukkan nama produk"
                 required
+                disabled={saving}
               />
             </div>
 
@@ -240,7 +418,10 @@ export default function ProductManagement({
                   setForm({ ...form, category: event.target.value })
                 }
                 required
+                disabled={saving}
               >
+                <option value="">Pilih kategori</option>
+
                 {categories.map((category) => (
                   <option key={category} value={category}>
                     {category}
@@ -262,6 +443,7 @@ export default function ProductManagement({
                 }
                 placeholder="Contoh: 18000"
                 required
+                disabled={saving}
               />
             </div>
 
@@ -277,6 +459,7 @@ export default function ProductManagement({
                   setForm({ ...form, stock: event.target.value })
                 }
                 required
+                disabled={saving}
               />
             </div>
 
@@ -284,6 +467,7 @@ export default function ProductManagement({
               <label htmlFor="product-reason">
                 Alasan perubahan stok
               </label>
+
               <input
                 id="product-reason"
                 type="text"
@@ -292,9 +476,12 @@ export default function ProductManagement({
                   setForm({ ...form, reason: event.target.value })
                 }
                 placeholder="Contoh: Restock dari pemasok"
+                disabled={saving}
               />
+
               <small>
-                Wajib diisi saat menambah produk dengan stok awal atau mengubah stok.
+                Wajib diisi saat menambah produk dengan stok awal
+                atau mengubah stok.
               </small>
             </div>
           </div>
@@ -305,28 +492,46 @@ export default function ProductManagement({
             </p>
           )}
 
+          {success && (
+            <p role="status">
+              {success}
+            </p>
+          )}
+
           <div className="product-form-actions">
             {editingId && (
               <button
                 type="button"
                 className="product-cancel-button"
                 onClick={cancelEdit}
+                disabled={saving}
               >
                 Batal
               </button>
             )}
 
-            <button type="submit" className="product-save-button">
-              {editingId ? "Simpan Perubahan" : "Tambah Produk"}
+            <button
+              type="submit"
+              className="product-save-button"
+              disabled={saving}
+            >
+              {saving
+                ? "Menyimpan..."
+                : editingId
+                  ? "Simpan Perubahan"
+                  : "Tambah Produk"}
             </button>
           </div>
         </form>
       </section>
 
+      {/* Pengelolaan kategori */}
       <section className="product-management-section">
         <div className="product-management-title">
           <h2>Kategori Produk</h2>
-          <p>Tambahkan kategori atau hapus kategori yang belum digunakan.</p>
+          <p>
+            Tambahkan kategori atau hapus kategori yang belum digunakan.
+          </p>
         </div>
 
         <form
@@ -339,8 +544,14 @@ export default function ProductManagement({
             onChange={(event) => setNewCategory(event.target.value)}
             placeholder="Nama kategori baru"
             aria-label="Nama kategori baru"
+            disabled={saving}
           />
-          <button type="submit" className="product-save-button">
+
+          <button
+            type="submit"
+            className="product-save-button"
+            disabled={saving}
+          >
             Tambah Kategori
           </button>
         </form>
@@ -354,9 +565,10 @@ export default function ProductManagement({
             return (
               <div className="category-item" key={category}>
                 <span>{category}</span>
+
                 <button
                   type="button"
-                  disabled={used}
+                  disabled={used || saving}
                   title={
                     used
                       ? "Kategori masih digunakan oleh produk"
@@ -372,6 +584,7 @@ export default function ProductManagement({
         </div>
       </section>
 
+      {/* Daftar produk */}
       <section className="product-management-section">
         <div className="product-management-title">
           <h2>Daftar Produk</h2>
@@ -399,6 +612,7 @@ export default function ProductManagement({
                     <td>{product.category}</td>
                     <td>{formatPrice(product.price)}</td>
                     <td>{product.stock}</td>
+
                     <td>
                       <span
                         className={
@@ -410,11 +624,13 @@ export default function ProductManagement({
                         {product.stock > 0 ? "Tersedia" : "Habis"}
                       </span>
                     </td>
+
                     <td>
                       <button
                         type="button"
                         className="product-edit-button"
                         onClick={() => handleEdit(product)}
+                        disabled={saving}
                       >
                         Edit
                       </button>
@@ -433,10 +649,13 @@ export default function ProductManagement({
         </div>
       </section>
 
+      {/* Riwayat perubahan stok sesi saat ini */}
       <section className="product-management-section">
         <div className="product-management-title">
           <h2>Riwayat Perubahan Stok</h2>
-          <p>Catatan penambahan dan pengurangan stok produk.</p>
+          <p>
+            Catatan penambahan dan pengurangan stok produk.
+          </p>
         </div>
 
         <div className="product-management-table-wrapper">
@@ -467,13 +686,18 @@ export default function ProductManagement({
               ) : (
                 <tr>
                   <td colSpan="6" className="product-table-empty">
-                    Belum ada perubahan stok.
+                    Belum ada perubahan stok dalam sesi ini.
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
+
+        <p>
+          Perubahan stok disimpan di database. Daftar di atas
+          menampilkan perubahan yang dilakukan selama sesi aplikasi.
+        </p>
       </section>
     </div>
   );

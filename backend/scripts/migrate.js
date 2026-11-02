@@ -7,9 +7,12 @@ async function main() {
   const client = await pool.connect()
   try {
     const migrations = [
-      { file: '001_accounts.sql', check: "to_regclass('public.users')" },
-      { file: '002_audit.sql', check: "to_regclass('audit.audit_events')" }
-    ]
+  { file: '001_accounts.sql', check: "to_regclass('public.users')" },
+  { file: '002_audit.sql', check: "to_regclass('audit.audit_events')" },
+  { file: '003_products.sql', check: "to_regclass('public.products')" },
+  { file: '004_transactions.sql', check: "to_regclass('public.transactions')" },
+  { file: '005_sale_requests.sql', check: "to_regclass('public.sale_requests')" }
+]
     for (const migration of migrations) {
       const status = await client.query(`SELECT ${migration.check} AS installed`)
       if (status.rows[0].installed) {

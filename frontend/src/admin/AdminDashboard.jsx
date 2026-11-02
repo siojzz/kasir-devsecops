@@ -23,11 +23,12 @@ const initialAccounts = [
 export default function AdminDashboard({
   onOpenHistory,
   products,
-  setProducts,
   categories,
-  setCategories,
+  categoryRecords,
+  csrfToken,
   stockMovements,
   onStockChange,
+  onRefreshProducts,
 }) {
   const [page, setPage] = useState("dashboard");
   const [accounts, setAccounts] = useState(initialAccounts);
@@ -65,7 +66,11 @@ export default function AdminDashboard({
             Produk dan Stok
           </button>
 
-          <button type="button" onClick={onOpenHistory} disabled={!onOpenHistory}>
+          <button
+            type="button"
+            onClick={onOpenHistory}
+            disabled={!onOpenHistory}
+          >
             Riwayat Transaksi
           </button>
 
@@ -90,11 +95,12 @@ export default function AdminDashboard({
         ) : page === "produk" ? (
           <ProductManagement
             products={products}
-            setProducts={setProducts}
             categories={categories}
-            setCategories={setCategories}
+            categoryRecords={categoryRecords}
+            csrfToken={csrfToken}
             stockMovements={stockMovements}
             onStockChange={onStockChange}
+            onRefreshProducts={onRefreshProducts}
           />
         ) : (
           <>
@@ -125,7 +131,9 @@ export default function AdminDashboard({
                 <li className="admin-menu-item">
                   <div className="admin-menu-text">
                     <h3>Produk dan Stok</h3>
-                    <p>Pengelolaan produk, kategori, harga, dan stok.</p>
+                    <p>
+                      Pengelolaan produk, kategori, harga, dan stok.
+                    </p>
                   </div>
 
                   <button
@@ -152,14 +160,18 @@ export default function AdminDashboard({
                       Buka
                     </button>
                   ) : (
-                    <span className="admin-pending">Belum tersedia</span>
+                    <span className="admin-pending">
+                      Belum tersedia
+                    </span>
                   )}
                 </li>
 
                 <li className="admin-menu-item">
                   <div className="admin-menu-text">
                     <h3>Laporan Penjualan</h3>
-                    <p>Total penjualan, jumlah transaksi, dan unit terjual.</p>
+                    <p>
+                      Total penjualan, jumlah transaksi, dan unit terjual.
+                    </p>
                   </div>
 
                   <button
