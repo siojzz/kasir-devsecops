@@ -8,9 +8,8 @@ import {
 import Login from "./Login.jsx";
 import ProductList from "./components/Productlist.jsx";
 import CashierPage from "./components/CashierPage.jsx";
-import TransactionHistory from "./components/TransactionHistory.jsx";
+import TransactionHistory from "./components/TransactionHistoryLive.jsx";
 import AdminDashboard from "./admin/AdminDashboard.jsx";
-import { transactions as initialTransactions } from "./data/transactions.js";
 import "./App.css";
 
 function App() {
@@ -24,9 +23,6 @@ function App() {
   const [categories, setCategories] = useState([]);
   const [categoryRecords, setCategoryRecords] = useState([]);
   const [stockMovements, setStockMovements] = useState([]);
-
-  // Riwayat transaksi masih menunggu integrasi API dari anggota tim.
-  const transactions = initialTransactions;
 
   // Mengambil produk dan kategori dari PostgreSQL.
   const loadCatalog = useCallback(async () => {
@@ -342,7 +338,6 @@ function App() {
         <TransactionHistory
           role="KASIR"
           cashierId={currentUser.id}
-          transactions={transactions}
         />
       )}
 
@@ -362,7 +357,6 @@ function App() {
       {halaman === "riwayat-admin" && (
         <TransactionHistory
           role="ADMIN"
-          transactions={transactions}
         />
       )}
     </>
