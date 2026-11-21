@@ -73,7 +73,7 @@ jobs:
       - name: TEST ONLY - Simulate ZAP High Risk
         shell: bash
         run: |
-          cp "$RUNNER_TEMP/zap-results/zap-report.json" \
+          mv "$RUNNER_TEMP/zap-results/zap-report.json" \
              "$RUNNER_TEMP/zap-results/zap-report-original.json"
 
           node - <<'NODE'
