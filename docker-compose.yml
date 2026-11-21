@@ -5,6 +5,30 @@ services:
     image: postgres:18
     container_name: kasir-db
     restart: unless-stopped
+
+    # POSTGRESQL LOGGING - WAZUH SIEM
+    command:
+      - postgres
+      - -c
+      - log_destination=stderr
+      - -c
+      - logging_collector=off
+      - -c
+      - log_connections=on
+      - -c
+      - log_disconnections=on
+      - -c
+      - "log_line_prefix=%m [%p] user=%u db=%d app=%a client=%h "
+
+    logging:
+      driver: syslog
+      options:
+        syslog-address: "udp://host.docker.internal:514"
+        syslog-format: "rfc3164"
+        tag: "kasir-postgres"
+        mode: "non-blocking"
+        max-buffer-size: "4m"
+
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB belum diatur}
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER belum diatur}
@@ -74,6 +98,17 @@ services:
     image: kasir-backend:local
     container_name: kasir-backend
     restart: unless-stopped
+
+    # CENTRALIZED LOGGING - WAZUH SIEM
+    logging:
+      driver: syslog
+      options:
+        syslog-address: "udp://host.docker.internal:514"
+        syslog-format: "rfc3164"
+        tag: "kasir-backend"
+        mode: "non-blocking"
+        max-buffer-size: "4m"
+
     environment:
       NODE_ENV: production
       PORT: 3000
@@ -115,6 +150,17 @@ services:
     image: kasir-frontend:local
     container_name: kasir-frontend
     restart: unless-stopped
+
+    # CENTRALIZED LOGGING - WAZUH SIEM
+    logging:
+      driver: syslog
+      options:
+        syslog-address: "udp://host.docker.internal:514"
+        syslog-format: "rfc3164"
+        tag: "kasir-nginx"
+        mode: "non-blocking"
+        max-buffer-size: "4m"
+
     ports:
       - "8080:8080"
       - "8443:8443"
