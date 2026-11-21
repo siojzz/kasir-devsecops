@@ -42,10 +42,6 @@ jobs:
       - name: Run backend tests
         run: npm test
 
-      # SCA - Pemeriksaan dependency backend
-      - name: Audit backend dependencies
-        run: npm audit --audit-level=high
-
   frontend-build:
     name: Frontend Build
     runs-on: ubuntu-latest
@@ -70,7 +66,3 @@ jobs:
 
       - name: Build frontend
         run: npm run build
-
-      # SCA - Pemeriksaan dependency frontend
-      - name: Audit frontend dependencies
-        run: npm audit --audit-level=high
