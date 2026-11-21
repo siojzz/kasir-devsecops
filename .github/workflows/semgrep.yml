@@ -1,4 +1,3 @@
-
 name: Semgrep - Security Scan
 
 on:
@@ -6,9 +5,12 @@ on:
     branches:
       - main
       - feature/devsecops-security-pipeline
+
   pull_request:
     branches:
       - main
+      - feature/devsecops-security-pipeline
+
   workflow_dispatch:
 
 permissions:
@@ -31,6 +33,7 @@ jobs:
           semgrep scan \
             --config p/default \
             --metrics=off \
+            --error \
             --json \
             --output semgrep-results.json \
             backend/src frontend/src
