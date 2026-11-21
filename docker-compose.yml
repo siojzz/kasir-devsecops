@@ -95,7 +95,19 @@ services:
       start_period: 15s
       retries: 5
 
-    # Frontend React + NGINX non-root
+    # CONTAINER SECURITY HARDENING
+    read_only: true
+
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true
+
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+
+  # Frontend React + NGINX non-root
   frontend:
     build:
       context: .
@@ -115,12 +127,25 @@ services:
     networks:
       - app_net
 
+    # CONTAINER SECURITY HARDENING
+    read_only: true
+
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true
+
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+
 volumes:
   postgres_data:
 
 networks:
   app_net:
     driver: bridge
+
   database_net:
     driver: bridge
     internal: true
