@@ -25,10 +25,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Install backend dependencies
+        run: npm ci --prefix backend
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+
       - name: Scan backend and frontend dependencies
         uses: dependency-check/Dependency-Check_Action@main
         with:
-          project: 'Kasir DevSecOps'
+          project: 'kasir-devsecops'
           path: '.'
           format: 'ALL'
           out: 'dependency-check-reports'
