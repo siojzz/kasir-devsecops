@@ -6,9 +6,10 @@ on:
     branches:
       - main
       - feature/devsecops-security-pipeline
-  pull_request:
+   pull_request:
     branches:
       - main
+      - feature/devsecops-security-pipeline
   workflow_dispatch:
 
 permissions:
