@@ -1,0 +1,183 @@
+
+---
+- name: Test Previous Backend Image in Isolation
+  hosts: local
+  connection: local
+  gather_facts: false
+
+  vars:
+    candidate_image: "kasir-backend:rollback-candidate-5e68e62"
+    candidate_container: "kasir-backend-rollback-test"
+    app_network: "kasir-devsecops-terbaru_app_net"
+    database_network: "kasir-devsecops-terbaru_database_net"
+
+  tasks:
+    - name: Verify rollback candidate image exists
+      ansible.builtin.command:
+        argv:
+          - docker
+          - image
+          - inspect
+          - "{{ candidate_image }}"
+      changed_when: false
+
+    - name: Read runtime environment from healthy production backend
+      ansible.builtin.command:
+        argv:
+          - docker
+          - inspect
+          - --format
+          - "{{ '{{' }}json .Config.Env{{ '}}' }}"
+          - kasir-backend
+      register: production_environment
+      changed_when: false
+      no_log: true
+
+    - name: Prepare isolated candidate environment
+      ansible.builtin.set_fact:
+        candidate_environment: >-
+          {{
+            (production_environment.stdout | from_json)
+            | select('match', '^(NODE_ENV|PORT|TRUST_PROXY|DATABASE_URL|CSRF_SECRET)=')
+            | list
+          }}
+      no_log: true
+
+    - name: Remove previous temporary test container if present
+      ansible.builtin.command:
+        argv:
+          - docker
+          - rm
+          - -f
+          - "{{ candidate_container }}"
+      register: old_test_container
+      changed_when: old_test_container.rc == 0
+      failed_when: false
+
+    - name: Create isolated rollback candidate container
+      ansible.builtin.command:
+        argv: >-
+          {{
+            [
+              'docker', 'create',
+              '--name', candidate_container,
+              '--network', app_network,
+              '--network-alias', candidate_container
+            ]
+            +
+            (
+              candidate_environment
+              | map('regex_replace', '^', '--env=')
+              | list
+            )
+            +
+            [candidate_image]
+          }}
+      register: candidate_created
+      changed_when: true
+      no_log: true
+
+    - name: Mark candidate container for cleanup
+      ansible.builtin.set_fact:
+        candidate_container_created: true
+
+    - block:
+        - name: Connect candidate to isolated database network
+          ansible.builtin.command:
+            argv:
+              - docker
+              - network
+              - connect
+              - "{{ database_network }}"
+              - "{{ candidate_container }}"
+          changed_when: true
+
+        - name: Start isolated candidate
+          ansible.builtin.command:
+            argv:
+              - docker
+              - start
+              - "{{ candidate_container }}"
+          changed_when: true
+
+        - name: Wait until candidate health check passes
+          ansible.builtin.command:
+            argv:
+              - docker
+              - inspect
+              - --format
+              - "{{ '{{' }}.State.Health.Status{{ '}}' }}"
+              - "{{ candidate_container }}"
+          register: candidate_health
+          changed_when: false
+          retries: 24
+          delay: 5
+          until: candidate_health.stdout == "healthy"
+
+        - name: Test candidate HTTP health endpoint
+          ansible.builtin.command:
+            argv:
+              - docker
+              - run
+              - --rm
+              - --network
+              - "{{ app_network }}"
+              - alpine:3.20
+              - wget
+              - -qO-
+              - "http://{{ candidate_container }}:3000/api/health"
+          register: candidate_http
+          changed_when: false
+
+        - name: Test candidate database connectivity
+          ansible.builtin.command:
+            argv:
+              - docker
+              - exec
+              - "{{ candidate_container }}"
+              - /nodejs/bin/node
+              - -e
+              - >-
+                const { Client } = require('pg');
+                (async () => {
+                  const c = new Client({ connectionString: process.env.DATABASE_URL });
+                  try {
+                    await c.connect();
+                    await c.query('SELECT 1');
+                    console.log('DB_OK');
+                  } catch (e) {
+                    console.error('DB_CHECK_FAILED');
+                    process.exitCode = 1;
+                  } finally {
+                    await c.end().catch(() => {});
+                  }
+                })();
+          register: candidate_database
+          changed_when: false
+          no_log: true
+
+        - name: Assert rollback candidate is functional
+          ansible.builtin.assert:
+            that:
+              - (candidate_http.stdout | from_json).status == "ok"
+              - "'DB_OK' in candidate_database.stdout"
+              - candidate_health.stdout == "healthy"
+            success_msg: >-
+              PASS: Previous backend image starts, passes HTTP health,
+              and connects to PostgreSQL.
+      rescue:
+        - name: Fail rollback candidate verification
+          ansible.builtin.fail:
+            msg: "FAIL: Rollback candidate verification failed. Check health, HTTP, and database connectivity."
+      always:
+        - name: Remove isolated rollback test container
+          ansible.builtin.command:
+            argv:
+              - docker
+              - rm
+              - -f
+              - "{{ candidate_container }}"
+          register: candidate_cleanup
+          changed_when: candidate_cleanup.rc == 0
+          failed_when: false
+          when: candidate_container_created | default(false)
