@@ -1,0 +1,156 @@
+
+---
+- name: Rollback Kasir Backend
+  hosts: local
+  connection: local
+  gather_facts: false
+
+  vars:
+    project_dir: "/mnt/c/Users/array/OneDrive/Documents/kasir-devsecops/kasir-devsecops/kasir-devsecops-terbaru"
+    rollback_candidate_image: "kasir-backend:rollback-candidate-5e68e62"
+    production_image: "kasir-backend:local"
+    previous_image_backup: "kasir-backend:pre-rollback-20261123"
+
+    # Both must be explicitly enabled before production rollback.
+    candidate_smoke_test_passed: false
+    confirm_production_rollback: false
+
+  tasks:
+    - name: Require successful candidate testing and explicit approval
+      ansible.builtin.assert:
+        that:
+          - candidate_smoke_test_passed | bool
+          - confirm_production_rollback | bool
+        fail_msg: >-
+          Rollback blocked. Test the candidate separately and explicitly
+          confirm production rollback before continuing.
+
+    - name: Verify rollback candidate image exists
+      ansible.builtin.command:
+        argv:
+          - docker
+          - image
+          - inspect
+          - "{{ rollback_candidate_image }}"
+      changed_when: false
+
+    - name: Get current production backend image ID
+      ansible.builtin.command:
+        argv:
+          - docker
+          - inspect
+          - --format
+          - "{{ '{{' }}.Image{{ '}}' }}"
+          - kasir-backend
+      register: current_backend_image
+      changed_when: false
+
+    - name: Preserve current production image
+      ansible.builtin.command:
+        argv:
+          - docker
+          - image
+          - tag
+          - "{{ current_backend_image.stdout }}"
+          - "{{ previous_image_backup }}"
+      changed_when: true
+
+    - name: Apply rollback candidate
+      block:
+        - name: Point production image tag to rollback candidate
+          ansible.builtin.command:
+            argv:
+              - docker
+              - image
+              - tag
+              - "{{ rollback_candidate_image }}"
+              - "{{ production_image }}"
+          changed_when: true
+
+        - name: Recreate backend using rollback candidate
+          ansible.builtin.command:
+            argv:
+              - docker
+              - compose
+              - up
+              - -d
+              - --no-deps
+              - --no-build
+              - --force-recreate
+              - backend
+          args:
+            chdir: "{{ project_dir }}"
+          changed_when: true
+
+        - name: Wait for rolled back backend to become healthy
+          ansible.builtin.command:
+            argv:
+              - docker
+              - inspect
+              - --format
+              - "{{ '{{' }}.State.Health.Status{{ '}}' }}"
+              - kasir-backend
+          register: rollback_health
+          changed_when: false
+          retries: 24
+          delay: 5
+          until: rollback_health.stdout == "healthy"
+
+        - name: Verify rolled back application API
+          ansible.builtin.command:
+            argv:
+              - curl
+              - -kfsS
+              - https://localhost:8443/api/health
+          register: rollback_api_health
+          changed_when: false
+
+        - name: Assert rollback succeeded
+          ansible.builtin.assert:
+            that:
+              - "'\"status\":\"ok\"' in rollback_api_health.stdout"
+            success_msg: "PASS: Backend rollback completed successfully."
+
+      rescue:
+        - name: Restore previous production image tag
+          ansible.builtin.command:
+            argv:
+              - docker
+              - image
+              - tag
+              - "{{ previous_image_backup }}"
+              - "{{ production_image }}"
+
+        - name: Recreate backend using previous production image
+          ansible.builtin.command:
+            argv:
+              - docker
+              - compose
+              - up
+              - -d
+              - --no-deps
+              - --no-build
+              - --force-recreate
+              - backend
+          args:
+            chdir: "{{ project_dir }}"
+
+        - name: Wait for previous production image to become healthy
+          ansible.builtin.command:
+            argv:
+              - docker
+              - inspect
+              - --format
+              - "{{ '{{' }}.State.Health.Status{{ '}}' }}"
+              - kasir-backend
+          register: restored_health
+          changed_when: false
+          retries: 24
+          delay: 5
+          until: restored_health.stdout == "healthy"
+
+        - name: Report rollback failure after restoring previous version
+          ansible.builtin.fail:
+            msg: >-
+              Rollback candidate failed verification. Previous production
+              image was restored and backend health was verified.

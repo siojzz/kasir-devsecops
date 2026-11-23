@@ -1,0 +1,115 @@
+
+---
+- name: Verify Kasir DevSecOps Services and SIEM
+  hosts: local
+  connection: local
+  gather_facts: false
+
+  vars:
+    project_dir: "/mnt/c/Users/array/OneDrive/Documents/kasir-devsecops/kasir-devsecops/kasir-devsecops-terbaru"
+
+  tasks:
+    - name: Validate Docker Compose configuration
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - config
+          - -q
+      args:
+        chdir: "{{ project_dir }}"
+      changed_when: false
+
+    - name: Inspect application containers
+      ansible.builtin.command:
+        argv:
+          - docker
+          - inspect
+          - "{{ item }}"
+      loop:
+        - kasir-frontend
+        - kasir-backend
+        - kasir-db
+      register: container_checks
+      changed_when: false
+
+    - name: Verify containers are running and healthy
+      ansible.builtin.assert:
+        that:
+          - (item.stdout | from_json | first).State.Status == "running"
+          - (item.stdout | from_json | first).State.Health.Status == "healthy"
+        success_msg: "PASS: {{ item.item }} is running and healthy."
+        fail_msg: "FAIL: {{ item.item }} is not healthy."
+      loop: "{{ container_checks.results }}"
+
+    - name: Verify PostgreSQL readiness
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - kasir-db
+          - sh
+          - -c
+          - 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+      register: postgres_check
+      changed_when: false
+
+    - name: Assert PostgreSQL readiness
+      ansible.builtin.assert:
+        that:
+          - "'accepting connections' in postgres_check.stdout"
+        success_msg: "PASS: PostgreSQL is accepting connections."
+
+    - name: Verify application health endpoint
+      ansible.builtin.command:
+        argv:
+          - curl
+          - -kfsS
+          - https://localhost:8443/api/health
+      register: application_health
+      changed_when: false
+
+    - name: Assert application health
+      ansible.builtin.assert:
+        that:
+          - "'\"status\":\"ok\"' in application_health.stdout"
+        success_msg: "PASS: Kasir application health endpoint is OK."
+
+    - name: Generate backend authentication test event
+      ansible.builtin.command:
+        argv:
+          - curl
+          - -k
+          - -s
+          - -o
+          - /dev/null
+          - -w
+          - "%{http_code}"
+          - https://localhost:8443/api/auth/me
+      register: backend_auth_probe
+      changed_when: false
+
+    - name: Verify expected unauthorized response
+      ansible.builtin.assert:
+        that:
+          - backend_auth_probe.stdout == "401"
+        success_msg: "PASS: Backend authentication test returned HTTP 401."
+
+    - name: Wait for backend alert in Wazuh
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - single-node-wazuh.manager-1
+          - sh
+          - -c
+          - "grep -F 'Kasir Backend: HTTP 401 Unauthorized response' /var/ossec/logs/alerts/alerts.json | tail -n 1"
+      register: wazuh_backend_alert
+      changed_when: false
+      retries: 15
+      delay: 4
+      until: wazuh_backend_alert.stdout | length > 0
+
+    - name: Confirm SIEM integration
+      ansible.builtin.debug:
+        msg: "PASS: Backend authentication event was detected by Wazuh."

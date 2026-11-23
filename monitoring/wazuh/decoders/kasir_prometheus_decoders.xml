@@ -1,0 +1,4 @@
+<decoder name="kasir-prometheus-json">
+  <program_name>^kasir-prom-alert</program_name>
+  <plugin_decoder>JSON_Decoder</plugin_decoder>
+</decoder>

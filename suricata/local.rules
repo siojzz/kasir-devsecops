@@ -1,0 +1,1 @@
+alert http any any -> any any (msg:"KASIR SURICATA TEST ALERT"; flow:established,to_server; http.user_agent; content:"KASIR-SURICATA-TEST"; sid:1000001; rev:1;)

@@ -1,0 +1,32 @@
+<group name="kasir,prometheus,monitoring,">
+
+  <!-- Base rule: semua event alert dari Prometheus -->
+  <rule id="100701" level="5">
+    <decoded_as>kasir-prometheus-json</decoded_as>
+    <description>Kasir Prometheus event: $(alert_name) - $(alert_status)</description>
+  </rule>
+
+  <!-- Critical alert yang sedang firing -->
+  <rule id="100702" level="12">
+    <if_sid>100701</if_sid>
+    <field name="alert_status">^firing$</field>
+    <field name="severity">^critical$</field>
+    <description>Kasir Monitoring CRITICAL: $(alert_name) - $(summary)</description>
+  </rule>
+
+  <!-- Warning alert yang sedang firing -->
+  <rule id="100703" level="7">
+    <if_sid>100701</if_sid>
+    <field name="alert_status">^firing$</field>
+    <field name="severity">^warning$</field>
+    <description>Kasir Monitoring WARNING: $(alert_name) - $(summary)</description>
+  </rule>
+
+  <!-- Alert yang sudah resolved -->
+  <rule id="100704" level="3">
+    <if_sid>100701</if_sid>
+    <field name="alert_status">^resolved$</field>
+    <description>Kasir Monitoring RESOLVED: $(alert_name)</description>
+  </rule>
+
+</group>

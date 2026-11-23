@@ -1,0 +1,18 @@
+﻿global:
+  resolve_timeout: 5m
+
+route:
+  receiver: kasir-wazuh-webhook
+  group_by:
+    - alertname
+    - container
+    - component
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 1h
+
+receivers:
+  - name: kasir-wazuh-webhook
+    webhook_configs:
+      - url: http://alert-webhook:9876/alert
+        send_resolved: true
