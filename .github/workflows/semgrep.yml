@@ -1,4 +1,3 @@
-
 name: Semgrep - Security Scan
 
 on:
@@ -6,9 +5,12 @@ on:
     branches:
       - main
       - feature/devsecops-security-pipeline
+
   pull_request:
     branches:
       - main
+      - feature/devsecops-security-pipeline
+
   workflow_dispatch:
 
 permissions:
@@ -34,6 +36,41 @@ jobs:
             --json \
             --output semgrep-results.json \
             backend/src frontend/src
+
+      # Security Quality Gate
+      - name: Enforce Semgrep Security Quality Gate
+        run: |
+          python3 - <<'PY'
+          import json
+          import sys
+
+          with open("semgrep-results.json", encoding="utf-8") as file:
+              report = json.load(file)
+
+          findings = report["results"]
+
+          blocking = [
+              item for item in findings
+              if item.get("extra", {}).get("severity", "").upper()
+              in {"ERROR", "HIGH", "CRITICAL"}
+          ]
+
+          print(f"Total temuan Semgrep: {len(findings)}")
+          print(f"Temuan yang memblokir: {len(blocking)}")
+
+          for item in blocking:
+              path = item.get("path", "unknown")
+              line = item.get("start", {}).get("line", "?")
+              message = item.get("extra", {}).get("message", "")
+
+              print(f"{path}:{line} - {message}")
+
+          if blocking:
+              print("Security Quality Gate gagal.")
+              sys.exit(1)
+
+          print("Security Quality Gate berhasil.")
+          PY
 
       - name: Upload scan results
         if: always()
