@@ -38,7 +38,7 @@ RUN cd /usr/share/wazuh-dashboard && ./node/bin/node -e "const assert = require(
 FROM node:22-alpine3.24@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS dashboard-high-packages
 WORKDIR /patch
 RUN npm install --ignore-scripts --omit=dev --no-audit --no-fund --save-exact --install-strategy=nested \
-    @hapi/content@6.0.3 @modelcontextprotocol/sdk@1.32.0 axios@1.20.0 body-parser@2.4.0 \
+    @hapi/content@6.0.3 @modelcontextprotocol/sdk@1.32.0 axios@1.20.0 basic-ftp@6.2.4 body-parser@2.4.0 \
     brace-expansion@2.1.6 brace-expansion-v1@npm:brace-expansion@1.1.20 fast-uri@3.1.7 \
     follow-redirects@1.16.2 form-data@4.0.6 ip-address@10.3.1 js-yaml@4.3.2 node-forge@1.4.1 tar@7.5.21
 
@@ -56,7 +56,11 @@ RUN --mount=type=bind,from=dashboard-high-packages,source=/patch/node_modules,ta
     && for directory in node_modules/express-rate-limit/node_modules plugins/securityDashboards/node_modules; do \
         rm -r -- "$directory/ip-address" && cp -a /patches/ip-address "$directory/ip-address" || exit 1; \
     done
+RUN --mount=type=bind,from=dashboard-high-packages,source=/patch/node_modules,target=/patches \
+    rm -r -- plugins/securityDashboards/node_modules/basic-ftp \
+    && cp -a /patches/basic-ftp plugins/securityDashboards/node_modules/basic-ftp
 USER wazuh-dashboard
+RUN ./node/bin/node -e "const assert = require('node:assert/strict'); const { Client } = require('./plugins/securityDashboards/node_modules/basic-ftp'); const client = new Client(); for (const method of ['access', 'lastMod', 'list', 'downloadTo', 'close']) assert.equal(typeof client[method], 'function'); client.close()"
 
 FROM dashboard-high-candidate AS dashboard-without-imported-maps-candidate
 USER root
@@ -82,7 +86,7 @@ RUN --mount=type=bind,from=indexer-java-packages,source=/patch,target=/patches \
     cd /usr/share/wazuh-indexer; \
     while read -r group artifact version checksum; do \
         found=false; \
-        for directory in lib/tools/plugin-cli modules/* performance-analyzer-rca/lib plugins/*; do \
+        for directory in lib lib/tools/* modules/* performance-analyzer-rca/lib plugins/*; do \
             for original in "$directory/$artifact"-[0-9]*.jar; do \
                 [ -f "$original" ] || continue; \
                 replacement="$directory/$artifact-$version.jar"; \

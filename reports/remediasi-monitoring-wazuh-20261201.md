@@ -20,6 +20,18 @@ Saat rebuild Prometheus menggunakan checkout tanpa tag, Trivy menilai versi pseu
 
 ## Wazuh
 
+### Ringkasan hasil akhir
+
+| Kandidat Wazuh 4.14.9 | Critical sebelum patch terakhir | Critical akhir | High akhir | Gate High/Critical |
+|---|---:|---:|---:|---|
+| Manager dengan Filebeat hasil build | 6 | **0** | **2** | Gagal |
+| Dashboard tanpa peta impor | 1 | **0** | **5** | Gagal |
+| Indexer dengan Java patched | 12 | **0** | **0** | Lulus |
+
+Trivy memindai seluruh kategori paket OS dan aplikasi pada ketiga image, dengan bukti berdasarkan ID image. Manager masih memerlukan penyelesaian temuan Filebeat dan setuptools bawaan pip. Lima High Dashboard mencakup tiga salinan `decode-uri-component`, satu `ip-address`, dan satu `js-cookie`. Perbaikan `decode-uri-component` beralih ke ESM, `ip-address` memerlukan penyesuaian API `ip-cidr`, dan versi perbaikan `js-cookie` menargetkan Node.js 20 atau lebih baru, sementara Dashboard memakai Node.js 18. Integrasi ketiga kandidat dan ingest event Wazuh belum diverifikasi. Stack demo masih memakai image vendor 4.14.9. [Scan Manager](trivy/wazuh-manager-filebeat-deps-20261201.json) · [Scan Dashboard](trivy/wazuh-dashboard-final-20261201.json) · [Scan Indexer](trivy/wazuh-indexer-java-deps-20261201.json)
+
+### Temuan sebelumnya
+
 Compose Wazuh yang berjalan berasal dari `/home/rey/wazuh-install/wazuh-docker/single-node/docker-compose.yml` di Ubuntu WSL. Compose monitoring Kasir berada di dalam repositori ini. Kandidat Manager dibuat terpisah melalui [Dockerfile Manager](../monitoring/wazuh/Dockerfile.manager-candidate).
 
 - **Python Manager.** Lokasinya di `/var/ossec/framework/python/lib/python3.10/site-packages/`, termasuk salinan dependensi di `pip/_vendor/`. Kandidat memperbarui PyJWT, anyio, certifi, msgpack, pyasn1, setuptools, urllib3, dan pip. Pemeriksaan `pip check` berhasil dan uji startup dilakukan dalam container tanpa jaringan serta tanpa volume aktif. Tersisa **1 High dan 0 Critical** pada Python. Salinan setuptools 70.3.0 yang masih ditandai tercatat di `pip/_vendor/vendor.txt`. Setuptools yang terpasang di environment utama menggunakan versi 84.1.0.
@@ -95,13 +107,15 @@ Pemindaian penuh Trivy pada kandidat turun dari **114 ke 30 High** dan **6 ke 0 
 | Manager dengan Filebeat hasil build | 30 | **2** | **0** | CVE-2025-47273 pada `pkg_resources` bawaan pip dan CVE-2025-68388 pada source Filebeat 7.10.2 |
 | Dashboard tanpa peta impor | 60 | **6** | **0** | `basic-ftp`, tiga salinan `decode-uri-component`, `ip-address` 6.x, dan `js-cookie` |
 
-Filebeat memakai gRPC 1.83.2 dan containerd 1.7.33 pada hasil akhir. Kandidat Manager kembali lulus pemeriksaan konfigurasi dan koneksi TLS baca-saja. Kandidat Dashboard memakai patch paket Node.js yang mempertahankan lini mayor paket yang ditargetkan dan kembali mencapai setup 50 plugin. Kedua image tetap tertahan gate karena temuan High yang tersisa. [Bukti akhir Manager](trivy/wazuh-manager-filebeat-deps-20261201.json) · [Bukti akhir Dashboard](trivy/wazuh-dashboard-deps-20261201.json)
+Filebeat memakai gRPC 1.83.2 dan containerd 1.7.33. Kandidat Manager kembali lulus pemeriksaan konfigurasi dan koneksi TLS baca-saja. Kandidat Dashboard memakai patch paket Node.js yang mempertahankan lini mayor paket yang ditargetkan dan kembali mencapai setup 50 plugin. Pembaruan `basic-ftp` ke 6.2.4 kemudian menurunkan Dashboard dari 6 ke **5 High** dengan Critical tetap **0**. Pemeriksaan API FTP yang dipakai plugin keamanan dan startup plugin Dashboard lulus. Kedua image tetap tertahan gate karena temuan High yang tersisa. [Bukti Manager](trivy/wazuh-manager-filebeat-deps-20261201.json) · [Dashboard setelah patch lini mayor yang sama](trivy/wazuh-dashboard-deps-20261201.json) · [Dashboard setelah patch FTP](trivy/wazuh-dashboard-final-20261201.json)
 
 ### Pemindaian penuh Java Indexer
 
 Pemindaian penuh pada kandidat Indexer yang baru dipatch paket OS menemukan **95 High dan 12 Critical** di Java. Temuan Critical berada di `netty-handler` (5 salinan), `bc-fips` (2), `bcprov-jdk15to18` (3 temuan), dan `bcprov-jdk18on` (2). [Bukti scan Indexer sebelum patch Java](trivy/wazuh-indexer-full-20261201.json)
 
 Kandidat `indexer-java-patched` mengganti JAR Netty ke lini 4.1.139.Final, Bouncy Castle FIPS ke 2.1.3, dan Bouncy Castle Java ke 1.85. Build mengunduh JAR dari Maven Central dan memverifikasi checksum SHA-256 yang disimpan di repositori. Pemindaian penuh menghasilkan **61 High dan 0 Critical** tanpa pengecualian temuan. Indexer menjalankan cluster single-node dalam container tanpa jaringan, port, atau volume stack aktif. `_cluster/health` merespons tanpa timeout pada uji konfigurasi minimal. Uji terpisah dengan plugin keamanan aktif dan sertifikat sementara berhasil memverifikasi TLS dan mendapat HTTP 503 karena indeks keamanan belum diinisialisasi. [Bukti scan Indexer setelah patch Java](trivy/wazuh-indexer-java-patched-20261201.json) · [Rilis Netty 4.1](https://netty.io/news/2026/08/06/4-1-137-Final.html) · [Advisory Bouncy Castle](https://github.com/advisories/GHSA-9pwp-9qqc-pr26)
+
+Pembaruan tambahan pada Jackson, Guava, HttpCore, JLine, jsoup, lz4-java, dan Snappy menutup 61 High Indexer. Trivy dan reporter gate menerima image akhir dengan **0 High dan 0 Critical**. Cluster single-node dan verifikasi TLS dengan plugin keamanan aktif lulus lagi pada digest akhir. [Bukti scan akhir Indexer](trivy/wazuh-indexer-java-deps-20261201.json)
 
 ### Otomatisasi
 
