@@ -28,7 +28,7 @@ services:
 
   # GRAFANA - MONITORING DASHBOARD
   grafana:
-    image: grafana/grafana:13.3.1
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
     container_name: kasir-grafana
     restart: unless-stopped
     ports:
@@ -49,7 +49,7 @@ services:
 
   # PUSHGATEWAY - DOCKER METRICS RECEIVER
   pushgateway:
-    image: prom/pushgateway:v1.11.3
+    image: prom/pushgateway:v1.11.4@sha256:91a56b89b97dd8a5e1e4fa8b5bbbd86dd57a87a2a3cee3a3ce3368b40ef158ef
     container_name: kasir-pushgateway
     restart: unless-stopped
     ports:
@@ -105,7 +105,7 @@ services:
     healthcheck:
       test:
         - CMD
-        - python
+        - python3
         - -c
         - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9876/health',timeout=2)"
       interval: 30s
@@ -116,7 +116,7 @@ services:
 
   # ALERTMANAGER - ALERT ROUTING
   alertmanager:
-    image: prom/alertmanager:v0.35.0
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
     container_name: kasir-alertmanager
     restart: unless-stopped
     command:

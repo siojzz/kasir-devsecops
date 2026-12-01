@@ -1,5 +1,8 @@
 services:
   db:
+    build:
+      context: .
+      dockerfile: ops/docker/Dockerfile.postgres-hardened
     image: kasir-postgres:18.7-alpine-hardened
     volumes:
       - postgres_hardened_data:/var/lib/postgresql

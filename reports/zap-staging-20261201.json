@@ -1,0 +1,28 @@
+{
+    "Scanner":  "OWASP ZAP Baseline",
+    "Scope":  "Disposable staging public HTTPS routes",
+    "Target":  "https://frontend:8443",
+    "High":  0,
+    "Medium":  0,
+    "Low":  0,
+    "Informational":  [
+                          {
+                              "Rule":  "10109",
+                              "Title":  "Modern Web Application",
+                              "Risk":  0,
+                              "Instances":  3
+                          },
+                          {
+                              "Rule":  "10049",
+                              "Title":  "Non-Storable Content",
+                              "Risk":  0,
+                              "Instances":  5
+                          },
+                          {
+                              "Rule":  "10015",
+                              "Title":  "Re-examine Cache-control Directives",
+                              "Risk":  0,
+                              "Instances":  3
+                          }
+                      ]
+}

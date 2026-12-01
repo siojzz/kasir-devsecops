@@ -15,10 +15,12 @@ function Login({ onLogin }) {
     const newErrors = {}
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-    if (!email.trim()) {
-      newErrors.email = 'Email wajib diisi'
+   if (!email.trim()) {
+    newErrors.email = 'Email wajib diisi'
+    } else if (new TextEncoder().encode(email.trim()).length > 254) {
+   newErrors.email = 'Email maksimal 254 byte'
     } else if (!emailRegex.test(email.trim())) {
-      newErrors.email = 'Format email tidak valid'
+    newErrors.email = 'Format email tidak valid'
     }
 
     if (!password) {
@@ -90,6 +92,7 @@ function Login({ onLogin }) {
             <input
               id="email"
               type="email"
+              maxLength={254}
               placeholder="Masukkan email"
               autoComplete="username"
               value={email}
@@ -110,6 +113,7 @@ function Login({ onLogin }) {
             <input
               id="password"
               type="password"
+              maxLength={72}
               placeholder="Masukkan password"
               autoComplete="current-password"
               value={password}

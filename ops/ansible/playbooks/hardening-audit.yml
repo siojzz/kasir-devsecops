@@ -25,6 +25,7 @@
         - kasir-db
       register: container_inspections
       changed_when: false
+      no_log: true
 
     - name: Build container inspection facts
       ansible.builtin.set_fact:
@@ -36,6 +37,7 @@
             })
           }}
       loop: "{{ container_inspections.results }}"
+      no_log: true
 
     - name: Display runtime security configuration
       ansible.builtin.debug:
@@ -49,6 +51,8 @@
           security_options: "{{ item.value.HostConfig.SecurityOpt | default([]) }}"
           port_bindings: "{{ item.value.NetworkSettings.Ports | default({}, true) }}"
       loop: "{{ kasir_container_inspect | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
 
     - name: Inspect database network
       ansible.builtin.command:

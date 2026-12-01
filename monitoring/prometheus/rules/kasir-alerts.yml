@@ -1,6 +1,16 @@
 ﻿groups:
   - name: kasir-service-availability
     rules:
+      - alert: KasirBlackboxExporterUnavailable
+        expr: up{job="blackbox-exporter"} == 0 or absent(up{job="blackbox-exporter"})
+        for: 1m
+        labels:
+          severity: critical
+          component: monitoring
+        annotations:
+          summary: Blackbox Exporter tidak tersedia
+          description: Prometheus kehilangan akses ke exporter yang menjalankan probe layanan Kasir.
+
       - alert: KasirFrontendDown
         expr: probe_success{job="blackbox-frontend"} == 0
         for: 1m
