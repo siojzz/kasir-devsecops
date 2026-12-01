@@ -97,6 +97,12 @@ Pemindaian penuh Trivy pada kandidat turun dari **114 ke 30 High** dan **6 ke 0 
 
 Filebeat memakai gRPC 1.83.2 dan containerd 1.7.33 pada hasil akhir. Kandidat Manager kembali lulus pemeriksaan konfigurasi dan koneksi TLS baca-saja. Kandidat Dashboard memakai patch paket Node.js yang mempertahankan lini mayor paket yang ditargetkan dan kembali mencapai setup 50 plugin. Kedua image tetap tertahan gate karena temuan High yang tersisa. [Bukti akhir Manager](trivy/wazuh-manager-filebeat-deps-20261201.json) · [Bukti akhir Dashboard](trivy/wazuh-dashboard-deps-20261201.json)
 
+### Pemindaian penuh Java Indexer
+
+Pemindaian penuh pada kandidat Indexer yang baru dipatch paket OS menemukan **95 High dan 12 Critical** di Java. Temuan Critical berada di `netty-handler` (5 salinan), `bc-fips` (2), `bcprov-jdk15to18` (3 temuan), dan `bcprov-jdk18on` (2). [Bukti scan Indexer sebelum patch Java](trivy/wazuh-indexer-full-20261201.json)
+
+Kandidat `indexer-java-patched` mengganti JAR Netty ke lini 4.1.139.Final, Bouncy Castle FIPS ke 2.1.3, dan Bouncy Castle Java ke 1.85. Build mengunduh JAR dari Maven Central dan memverifikasi checksum SHA-256 yang disimpan di repositori. Pemindaian penuh menghasilkan **61 High dan 0 Critical** tanpa pengecualian temuan. Indexer menjalankan cluster single-node dalam container tanpa jaringan, port, atau volume stack aktif. `_cluster/health` merespons tanpa timeout pada uji konfigurasi minimal. Uji terpisah dengan plugin keamanan aktif dan sertifikat sementara berhasil memverifikasi TLS dan mendapat HTTP 503 karena indeks keamanan belum diinisialisasi. [Bukti scan Indexer setelah patch Java](trivy/wazuh-indexer-java-patched-20261201.json) · [Rilis Netty 4.1](https://netty.io/news/2026/08/06/4-1-137-Final.html) · [Advisory Bouncy Castle](https://github.com/advisories/GHSA-9pwp-9qqc-pr26)
+
 ### Otomatisasi
 
 Tag rilis dan dispatch manual memindai image vendor yang ditetapkan untuk deployment. [Program laporan Trivy](../ops/report-trivy-release.cjs) memverifikasi ID image, mengelompokkan hasil di GitHub Job Summary, dan menghasilkan satu rekaman per CVE dengan target, path, versi terpasang, dan versi perbaikan jika tersedia. Gate menolak setiap High atau Critical dan menyimpan artefak scan ketika job gagal.

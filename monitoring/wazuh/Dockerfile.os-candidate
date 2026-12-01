@@ -64,4 +64,35 @@ RUN /usr/share/wazuh-dashboard/bin/opensearch-dashboards-plugin remove customImp
     && test ! -d /usr/share/wazuh-dashboard/plugins/customImportMapDashboards
 USER wazuh-dashboard
 
+FROM node:22-alpine3.24@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS indexer-java-packages
+WORKDIR /patch
+COPY indexer-java-lock.txt .
+RUN set -eu; \
+    while read -r group artifact version checksum; do \
+        file="$artifact-$version.jar"; \
+        repository_path="$(printf '%s' "$group" | tr '.' '/')"; \
+        wget -q "https://repo.maven.apache.org/maven2/$repository_path/$artifact/$version/$file"; \
+        printf '%s  %s\n' "$checksum" "$file" | sha256sum -c -; \
+    done < indexer-java-lock.txt
+
+FROM os-patched AS indexer-java-patched
+USER root
+RUN --mount=type=bind,from=indexer-java-packages,source=/patch,target=/patches \
+    set -eu; \
+    cd /usr/share/wazuh-indexer; \
+    while read -r group artifact version checksum; do \
+        found=false; \
+        for directory in lib/tools/plugin-cli modules/* performance-analyzer-rca/lib plugins/*; do \
+            for original in "$directory/$artifact"-[0-9]*.jar; do \
+                [ -f "$original" ] || continue; \
+                replacement="$directory/$artifact-$version.jar"; \
+                install -o wazuh-indexer -g wazuh-indexer -m 0640 "/patches/$artifact-$version.jar" "$replacement"; \
+                [ "$original" = "$replacement" ] || rm -- "$original"; \
+                found=true; \
+            done; \
+        done; \
+        "$found"; \
+    done < /patches/indexer-java-lock.txt
+USER wazuh-indexer
+
 FROM os-patched AS os-candidate
