@@ -20,6 +20,25 @@ Saat rebuild Prometheus menggunakan checkout tanpa tag, Trivy menilai versi pseu
 
 ## Wazuh
 
+### Verifikasi stack aktif setelah rollout
+
+| Cakupan | High mentah sebelum → sesudah | Critical sebelum → sesudah | High yang berlaku sesudah |
+|---|---:|---:|---:|
+| Manager Wazuh | 210 → 1 | 10 → 0 | 0 |
+| Dashboard Wazuh | 131 → 0 | 5 → 0 | 0 |
+| Indexer Wazuh | 165 → 0 | 12 → 0 | 0 |
+| 10 container Kasir dan monitoring | 0 → 0 | 0 → 0 | 0 |
+
+Trivy memindai 13 image yang aktif sebelum rollout. Setelah rollout, tiga digest Wazuh yang berubah dipindai penuh kembali dan sepuluh digest lainnya dicocokkan dengan hasil scan awal. Satu High mentah Manager adalah CVE-2025-68388 pada Packetbeat. Scan terpisah menggunakan OpenVEX yang terikat pada digest Manager terpasang dan memverifikasi 0 High serta 0 Critical yang berlaku. [Scan sebelum rollout](trivy/active-images-crosscheck-20261201.json) · [Cross-check setelah rollout](trivy/active-images-patched-20261201.json) · [Advisory Packetbeat](https://github.com/advisories/GHSA-fj69-23m4-ccvv)
+
+Sebelum rollout, proyek Compose sementara menjalankan ketiga digest tanpa port host atau volume produksi. Uji memeriksa TLS Indexer, proses analysisd, dan endpoint Dashboard terautentikasi. Satu event Suricata sintetis masuk melalui Manager dan Filebeat lalu ditemukan di Indexer. Skrip dijalankan sebagai root dari direktori Compose Wazuh agar bisa menyalin file konfigurasi dan sertifikat ke direktori sementara privat. [Skrip verifikasi integrasi](../ops/verify-wazuh-candidates.py)
+
+Rollout pertama berhenti saat pencadangan antrean melewati batas waktu. Image vendor kembali aktif secara otomatis. Rollout kedua memvalidasi arsip 14 volume dan memasang overlay pada Compose aktif. Arsip ada di `/home/rey/wazuh-install/backups/wazuh-before-patch-20261201-200730`. Hanya feed CTI `queue/vd/feed` yang berukuran 13 GB dikecualikan dari arsip. Feed dan data lain tetap di volume aslinya. Arsip dari percobaan pertama tidak digunakan untuk rollback. [Overlay tiga digest terpasang](../monitoring/wazuh/compose.local-patched.yaml) · [Dokumentasi database Vulnerability Detection](https://documentation.wazuh.com/current/installation-guide/wazuh-server/index.html)
+
+Setelah rollout, Indexer berstatus `green` dengan 9.174 alert terbaca. Filebeat lulus pemeriksaan koneksi TLS, aplikasi Wazuh merespons dengan autentikasi, dan HTTPS Kasir mengembalikan `{"status":"ok"}`. Profil Dashboard aktif tidak menyertakan impor peta. Bila perlu rollback image, nonaktifkan `docker-compose.override.yml` di direktori Compose Wazuh dan jalankan ulang Compose vendor dengan `--pull never`. Arsip dapat dipakai untuk prosedur restore terpisah bila diperlukan.
+
+Tag rilis dan dispatch sekarang membangun resep Wazuh patched dan memasukkan hasil scan ketiga image ke job gabungan GitHub. Gate tersebut tetap memakai High/Critical mentah. Pada hasil Manager terpasang saat ini, gate mentah akan gagal karena advisory Packetbeat yang didokumentasikan. GitHub Actions pada commit rollout dan promosi registry belum dijalankan. [Workflow](../.github/workflows/container-security.yml)
+
 ### Ringkasan hasil akhir
 
 | Kandidat Wazuh 4.14.9 | Critical mentah | High mentah | High berlaku | Gate mentah |
@@ -28,7 +47,7 @@ Saat rebuild Prometheus menggunakan checkout tanpa tag, Trivy menilai versi pseu
 | Dashboard Node.js 22 tanpa peta impor | **0** | **0** | **0** | Lulus |
 | Indexer dengan Java patched | **0** | **0** | **0** | Lulus |
 
-Trivy memindai paket OS dan aplikasi pada ketiga image berdasarkan ID image. Masih ada 92 Medium, 25 Low, dan 1 Unknown lintas ketiga kandidat. Integrasi penuh ketiga kandidat dan ingest event Wazuh belum diverifikasi. Stack demo masih memakai image vendor 4.14.9. [Scan mentah Manager](trivy/wazuh-manager-runtime-20261201.json) · [Scan Dashboard](trivy/wazuh-dashboard-node22-20261201.json) · [Scan Indexer](trivy/wazuh-indexer-java-deps-20261201.json)
+Trivy memindai paket OS dan aplikasi pada ketiga image berdasarkan ID image. Masih ada 92 Medium, 25 Low, dan 1 Unknown lintas ketiga image Wazuh patched. [Scan mentah Manager](trivy/wazuh-manager-runtime-20261201.json) · [Scan Dashboard](trivy/wazuh-dashboard-node22-20261201.json) · [Scan Indexer](trivy/wazuh-indexer-java-deps-20261201.json)
 
 ### Penyelesaian High tersisa
 

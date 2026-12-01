@@ -8,9 +8,9 @@ Frontend dan ketiga komponen Wazuh dipulihkan dengan recreate dari konfigurasi C
 
 Workflow keamanan berlaku pada PR, push, dan dispatch manual. Pemeriksaan meliputi tes backend, lint dan build frontend, audit npm kedua lockfile, Semgrep, Gitleaks pada riwayat Git, Checkov, gate image, dan staging terisolasi. Trivy menghasilkan artefak berdasarkan ID image. Backend harus lolos tanpa temuan pada seluruh severity. Image lain gagal pada High atau Critical. Tag rilis `v*` dan dispatch manual juga mewajibkan gate image vendor. Job gabungan **Required security checks** gagal jika salah satu pemeriksaan yang berlaku gagal.
 
-**Demo lokal siap direhearsal. Rilis penuh masih tertahan.** Wazuh dan beberapa komponen monitoring masih memiliki temuan High/Critical. Checkov mencatat satu pengecualian khusus inisialisasi Suricata, dengan verifikasi UID proses sensor pada health check. Hasil workflow di GitHub, perlindungan branch, registry, dan promosi image masih memerlukan bukti.
+**Demo lokal siap direhearsal. Rilis penuh masih tertahan.** Cross-check terbaru pada 13 container aktif menemukan 0 Critical dan 0 High yang berlaku. Scan mentah Manager masih mencatat satu advisory Packetbeat yang dinilai tidak berlaku untuk digest terpasang. Checkov mencatat satu pengecualian khusus inisialisasi Suricata, dengan verifikasi UID proses sensor pada health check. Hasil workflow di GitHub, perlindungan branch, registry, dan promosi image masih memerlukan bukti. [Bukti rollout dan cross-check terbaru](remediasi-monitoring-wazuh-20261201.md)
 
-## Hasil scan image
+## Hasil scan image sebelum rollout Wazuh
 
 | Komponen | Temuan sebelum → sesudah | High sesudah | Critical sesudah |
 |---|---:|---:|---:|
@@ -55,7 +55,7 @@ Baseline setup runtime, Wazuh Indexer, dan Wazuh Dashboard menggunakan cakupan p
 | 4.1 | 10% | Job gabungan gagal jika job keamanan gagal. Semua image diperiksa atas High/Critical. | Jadikan job gabungan syarat merge dan promosi. Selesaikan temuan yang memblokir. |
 | 4.2 | 10% | Uji HTTPS, RBAC, CSRF, checkout dan restore lulus. ZAP Baseline pasif 0 High, Medium, dan Low. | Reproduksi hasil pada workflow GitHub dan lengkapi cakupan endpoint yang memerlukan sesi |
 | 4.3 | 5% | Cache npm dan matriks image paralel | Kumpulkan p50/p95 dari run GitHub yang sebanding |
-| 5.1 | 10% | Filebeat tersambung dan query indexer menemukan event monitoring | Buktikan onboarding audit aplikasi dari PostgreSQL dan rekaman event IDS |
+| 5.1 | 10% | Filebeat tersambung, Indexer aktif membaca alert, dan satu event IDS sintetis masuk melalui stack Wazuh staging | Buktikan onboarding audit aplikasi dari PostgreSQL |
 | 5.2 | 10% | Tiga probe sehat setelah recovery. Bukti firing sebelumnya ada di Prometheus/Alertmanager. | Ukur latensi deteksi dan eskalasi pada uji yang terdokumentasi |
 | 5.3 | 5% | Playbook rollback/recovery, image lama untuk fallback lokal, dan restore pada database staging | Latihan rollback aplikasi dengan pencatatan waktu pemulihan |
 | 6.1 | 5% | PRD dan laporan ini tersedia | Bukti pengumpulan LMS minggu 6 |

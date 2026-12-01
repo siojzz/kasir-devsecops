@@ -115,7 +115,7 @@ jobs:
           retention-days: 14
 
   vendor:
-    name: Vendor release image (${{ matrix.service }})
+    name: Monitoring release image (${{ matrix.service }})
     if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -138,12 +138,6 @@ jobs:
           - service: pushgateway
             image: kasir-pushgateway:patched
             compose_service: pushgateway
-          - service: wazuh-manager
-            upstream: wazuh/wazuh-manager:4.14.9
-          - service: wazuh-indexer
-            upstream: wazuh/wazuh-indexer:4.14.9
-          - service: wazuh-dashboard
-            upstream: wazuh/wazuh-dashboard:4.14.9
     steps:
       - uses: actions/checkout@v6
         with:
@@ -151,20 +145,14 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - name: Scan vendor image for release
+      - name: Scan monitoring image for release
         env:
-          UPSTREAM: ${{ matrix.upstream }}
           IMAGE: ${{ matrix.image }}
           COMPOSE_SERVICE: ${{ matrix.compose_service }}
           GRAFANA_ADMIN_USER: ci
           GRAFANA_ADMIN_PASSWORD: ci-build-placeholder
         run: |
-          if [[ -n "$COMPOSE_SERVICE" ]]; then
-            docker compose -f monitoring/compose.yaml build --pull "$COMPOSE_SERVICE"
-          else
-            docker pull "$UPSTREAM"
-            IMAGE="$UPSTREAM"
-          fi
+          docker compose -f monitoring/compose.yaml build --pull "$COMPOSE_SERVICE"
           id="$(docker image inspect --format '{{.Id}}' "$IMAGE")"
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             aquasec/trivy:0.76.2 image --image-src docker --scanners vuln \
@@ -229,8 +217,8 @@ jobs:
           retention-days: 14
 
   wazuh_os_candidate:
-    name: Wazuh 4.14.9 patch assessment (${{ matrix.role }} / ${{ matrix.target }})
-    if: github.event_name == 'workflow_dispatch'
+    name: Wazuh 4.14.9 release image (${{ matrix.role }})
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -245,10 +233,6 @@ jobs:
             digest: 615465315b560d974100ea55bbe67efa72afc6490ef563d4d1bef127df0e98f6
             runtime_user: wazuh-indexer
             target: indexer-java-patched
-          - role: dashboard
-            digest: e8e2340265feb6f61711d2ba460d04d2dea875ee46de26cd1832da2a3558a341
-            runtime_user: wazuh-dashboard
-            target: dashboard-node-patched
           - role: dashboard
             digest: e8e2340265feb6f61711d2ba460d04d2dea875ee46de26cd1832da2a3558a341
             runtime_user: wazuh-dashboard
@@ -331,7 +315,7 @@ jobs:
     name: Required security checks
     runs-on: ubuntu-latest
     if: ${{ always() }}
-    needs: [source, image, vendor, checkov, staging]
+    needs: [source, image, vendor, wazuh_os_candidate, checkov, staging]
     steps:
       - env:
           SOURCE: ${{ needs.source.result }}
@@ -339,9 +323,10 @@ jobs:
           CHECKOV: ${{ needs.checkov.result }}
           STAGING: ${{ needs.staging.result }}
           VENDOR: ${{ needs.vendor.result }}
+          WAZUH: ${{ needs.wazuh_os_candidate.result }}
           RELEASE_CHECK: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' }}
         run: |
           test "$SOURCE,$IMAGE,$CHECKOV,$STAGING" = success,success,success,success
           if [[ "$RELEASE_CHECK" == true ]]; then
-            test "$VENDOR" = success
+            test "$VENDOR,$WAZUH" = success,success
           fi
