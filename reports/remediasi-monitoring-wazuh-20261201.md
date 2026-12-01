@@ -82,12 +82,18 @@ Kandidat `dashboard-without-imported-maps-candidate` memakai perintah resmi Open
 
 Pemindaian penuh Trivy pada ID image `sha256:6fcf37c1d23e8bff308223634cbf4d241455ddab86d4847c4e4180c90310cf0e` menghasilkan **60 High dan 0 Critical**. CVE-2026-85061 hilang dari hasil scan tanpa pengecualian. Gate tetap gagal karena 60 High. Kemampuan mengimpor peta absen dari kandidat. Dashboard aktif dan profil kandidat dengan fitur peta tetap tersedia. [Bukti scan Dashboard tanpa peta impor](trivy/wazuh-dashboard-no-imported-maps-20261201.json) · [Manajemen plugin OpenSearch Dashboards](https://docs.opensearch.org/latest/install-and-configure/install-dashboards/plugins/)
 
+### Filebeat Manager dengan Go dan gRPC yang diperbarui
+
+Kandidat mengganti `/usr/share/filebeat/bin/filebeat` dengan hasil build revisi Elastic `aacf9ecd9c494aa0908f61fbca82c906b16562a8`, revisi yang dilaporkan paket Filebeat-OSS 7.10.2-2 bawaan Wazuh. Build memakai Go 1.27.3 dan gRPC 1.79.3. Paket RPM, konfigurasi, dan modul Wazuh berasal dari base Manager 4.14.9 yang sudah dipatch. [Resep build Filebeat](../monitoring/wazuh/Dockerfile.filebeat-candidate) · [Revisi source Filebeat](https://github.com/elastic/beats/commit/aacf9ecd9c494aa0908f61fbca82c906b16562a8)
+
+Pemindaian penuh Trivy pada kandidat turun dari **114 ke 30 High** dan **6 ke 0 Critical** tanpa pengecualian temuan. Filebeat lulus `test config` dalam container tanpa jaringan dan `test output` ke Indexer aktif dengan verifikasi sertifikat dan mount baca-saja. Pengujian output hanya memeriksa koneksi. Pipeline pengiriman dan penyimpanan event kandidat belum diuji. Gate tetap gagal karena 30 High, dan Filebeat vendor masih digunakan oleh stack aktif. [Bukti scan Manager dengan Filebeat hasil build](trivy/wazuh-manager-filebeat-20261201.json)
+
 ### Otomatisasi
 
 Tag rilis dan dispatch manual memindai image vendor yang ditetapkan untuk deployment. [Program laporan Trivy](../ops/report-trivy-release.cjs) memverifikasi ID image, mengelompokkan hasil di GitHub Job Summary, dan menghasilkan satu rekaman per CVE dengan target, path, versi terpasang, dan versi perbaikan jika tersedia. Gate menolak setiap High atau Critical dan menyimpan artefak scan ketika job gagal.
 
 Dispatch manual juga menjalankan assessment kandidat Manager secara terpisah. Job itu membangun resep patch, menguji startup tanpa jaringan atau volume deployment, lalu menjalankan scan dan gate yang sama untuk kandidat. Assessment tidak menerapkan image ke stack demo. Gate rilis tetap memakai hasil pemindaian image deployment.
 
-Matriks assessment 4.14.9 menambahkan build Manager, Indexer, dan Dashboard sesuai target patch masing-masing, lalu menjalankan pemindaian penuh dan gate High/Critical per digest image. Workflow lulus Actionlint lokal.
+Matriks assessment 4.14.9 membangun Manager dengan Filebeat hasil build dan memeriksa konfigurasi sebelum pemindaian. Matriks juga memindai kandidat Indexer serta kedua profil Dashboard. Gate High/Critical memeriksa digest image dan menyimpan artefak terpisah untuk setiap kandidat. Workflow lulus Actionlint lokal.
 
 Verifikasi lokal membuktikan bahwa reporter menerima Prometheus patched dengan 0 High/Critical, menolak kandidat Wazuh dengan 114 High dan 6 Critical, dan menolak ID image yang tidak cocok serta scan tanpa target. Workflow lulus Actionlint dan belum dieksekusi di GitHub untuk perubahan ini.

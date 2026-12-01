@@ -1,0 +1,27 @@
+#checkov:skip=CKV_DOCKER_7:The alternative base is the locally built Manager candidate used only for assessment.
+#checkov:skip=CKV_DOCKER_3:The Manager vendor entrypoint requires its original startup user.
+#checkov:skip=CKV_DOCKER_2:The candidate inherits Manager startup and is health-checked during assessment.
+ARG MANAGER_IMAGE=kasir-wazuh-manager:os-python-candidate
+FROM golang:1.27.3-alpine@sha256:fa3d596898d9f126af7c01d14ee7597bab3f39cccf392ef36b69fe77cd681f18 AS filebeat-source
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOMAXPROCS=2 GOFLAGS=-mod=mod
+WORKDIR /src
+
+# Filebeat 7.10.2-2 reports this revision in the Wazuh package.
+RUN apk add --no-cache git \
+    && git init . \
+    && git fetch --depth=1 https://github.com/elastic/beats.git aacf9ecd9c494aa0908f61fbca82c906b16562a8 \
+    && git checkout --detach FETCH_HEAD \
+    && test "$(git rev-parse HEAD)" = aacf9ecd9c494aa0908f61fbca82c906b16562a8
+
+FROM filebeat-source AS filebeat-build
+
+# Match the split RPC/API modules required by gRPC to avoid duplicate packages.
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    go mod edit -go=1.24.0 \
+      -require=google.golang.org/grpc@v1.79.3 \
+      -require=google.golang.org/genproto@v0.0.0-20251202230838-ff82c1b0f217 \
+    && go build -p 2 -trimpath -ldflags '-s -w' -o /out/filebeat ./filebeat
+
+FROM ${MANAGER_IMAGE} AS manager-with-patched-grpc
+COPY --from=filebeat-build /out/filebeat /usr/share/filebeat/bin/filebeat
+RUN /usr/share/filebeat/bin/filebeat version | grep -F 'filebeat version 7.10.2'

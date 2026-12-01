@@ -271,6 +271,14 @@ jobs:
           docker build --pull --target "$TARGET" -f monitoring/wazuh/Dockerfile.os-candidate \
             --build-arg "WAZUH_IMAGE=wazuh/wazuh-$ROLE:4.14.9@sha256:$DIGEST" \
             --build-arg "RUNTIME_USER=$RUNTIME_USER" -t "$image" monitoring/wazuh
+          if [[ "$ROLE" == manager ]]; then
+            docker build -f monitoring/wazuh/Dockerfile.filebeat-candidate \
+              --build-arg "MANAGER_IMAGE=$image" -t "$image-filebeat" monitoring/wazuh
+            image="$image-filebeat"
+            docker run --rm --network none --entrypoint /usr/share/filebeat/bin/filebeat "$image" \
+              test config -c /etc/filebeat/filebeat.reference.yml \
+              --path.home /usr/share/filebeat --path.config /etc/filebeat --path.data /tmp/filebeat
+          fi
           id="$(docker image inspect --format '{{.Id}}' "$image")"
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             aquasec/trivy:0.76.2 image --image-src docker --scanners vuln \
