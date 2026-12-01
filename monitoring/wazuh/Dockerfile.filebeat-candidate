@@ -17,9 +17,15 @@ FROM filebeat-source AS filebeat-build
 
 # Match the split RPC/API modules required by gRPC to avoid duplicate packages.
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    go mod edit -go=1.24.0 \
-      -require=google.golang.org/grpc@v1.79.3 \
-      -require=google.golang.org/genproto@v0.0.0-20251202230838-ff82c1b0f217 \
+    go mod edit -go=1.26.0 \
+      -require=github.com/containerd/containerd@v1.7.33 \
+      -require=github.com/docker/distribution@v2.8.2+incompatible \
+      -require=github.com/gogo/protobuf@v1.3.2 \
+      -require=github.com/klauspost/compress@v1.18.7 \
+      -require=github.com/sirupsen/logrus@v1.9.3 \
+      -require=golang.org/x/net@v0.62.0 \
+      -require=google.golang.org/grpc@v1.83.2 \
+      -require=google.golang.org/genproto@v0.0.0-20260526163538-3dc84a4a5aaa \
     && go build -p 2 -trimpath -ldflags '-s -w' -o /out/filebeat ./filebeat
 
 FROM ${MANAGER_IMAGE} AS manager-with-patched-grpc

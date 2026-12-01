@@ -88,6 +88,15 @@ Kandidat mengganti `/usr/share/filebeat/bin/filebeat` dengan hasil build revisi 
 
 Pemindaian penuh Trivy pada kandidat turun dari **114 ke 30 High** dan **6 ke 0 Critical** tanpa pengecualian temuan. Filebeat lulus `test config` dalam container tanpa jaringan dan `test output` ke Indexer aktif dengan verifikasi sertifikat dan mount baca-saja. Pengujian output hanya memeriksa koneksi. Pipeline pengiriman dan penyimpanan event kandidat belum diuji. Gate tetap gagal karena 30 High, dan Filebeat vendor masih digunakan oleh stack aktif. [Bukti scan Manager dengan Filebeat hasil build](trivy/wazuh-manager-filebeat-20261201.json)
 
+### Scan ulang setelah patch High tambahan
+
+| Kandidat | High sebelum patch tambahan | High terbaru | Critical terbaru | High yang tersisa |
+|---|---:|---:|---:|---|
+| Manager dengan Filebeat hasil build | 30 | **2** | **0** | CVE-2025-47273 pada `pkg_resources` bawaan pip dan CVE-2025-68388 pada source Filebeat 7.10.2 |
+| Dashboard tanpa peta impor | 60 | **6** | **0** | `basic-ftp`, tiga salinan `decode-uri-component`, `ip-address` 6.x, dan `js-cookie` |
+
+Filebeat memakai gRPC 1.83.2 dan containerd 1.7.33 pada hasil akhir. Kandidat Manager kembali lulus pemeriksaan konfigurasi dan koneksi TLS baca-saja. Kandidat Dashboard memakai patch paket Node.js yang mempertahankan lini mayor paket yang ditargetkan dan kembali mencapai setup 50 plugin. Kedua image tetap tertahan gate karena temuan High yang tersisa. [Bukti akhir Manager](trivy/wazuh-manager-filebeat-deps-20261201.json) · [Bukti akhir Dashboard](trivy/wazuh-dashboard-deps-20261201.json)
+
 ### Otomatisasi
 
 Tag rilis dan dispatch manual memindai image vendor yang ditetapkan untuk deployment. [Program laporan Trivy](../ops/report-trivy-release.cjs) memverifikasi ID image, mengelompokkan hasil di GitHub Job Summary, dan menghasilkan satu rekaman per CVE dengan target, path, versi terpasang, dan versi perbaikan jika tersedia. Gate menolak setiap High atau Critical dan menyimpan artefak scan ketika job gagal.

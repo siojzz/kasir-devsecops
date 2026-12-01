@@ -35,7 +35,30 @@ COPY --from=dashboard-node-packages /patch/node_modules/tar/ /usr/share/wazuh-da
 USER wazuh-dashboard
 RUN cd /usr/share/wazuh-dashboard && ./node/bin/node -e "const assert = require('node:assert/strict'); assert.equal(require('handlebars').compile('{{x}}')({x: 'ok'}), 'ok'); assert.equal(typeof require('proxy-addr').compile, 'function'); assert.equal(typeof require('tar').list, 'function')"
 
-FROM dashboard-node-patched AS dashboard-without-imported-maps-candidate
+FROM node:22-alpine3.24@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS dashboard-high-packages
+WORKDIR /patch
+RUN npm install --ignore-scripts --omit=dev --no-audit --no-fund --save-exact --install-strategy=nested \
+    @hapi/content@6.0.3 @modelcontextprotocol/sdk@1.32.0 axios@1.20.0 body-parser@2.4.0 \
+    brace-expansion@2.1.6 brace-expansion-v1@npm:brace-expansion@1.1.20 fast-uri@3.1.7 \
+    follow-redirects@1.16.2 form-data@4.0.6 ip-address@10.3.1 js-yaml@4.3.2 node-forge@1.4.1 tar@7.5.21
+
+FROM dashboard-node-patched AS dashboard-high-candidate
+USER root
+WORKDIR /usr/share/wazuh-dashboard
+RUN --mount=type=bind,from=dashboard-high-packages,source=/patch/node_modules,target=/patches \
+    for package in @hapi/content @modelcontextprotocol/sdk axios body-parser brace-expansion fast-uri \
+        follow-redirects form-data js-yaml node-forge tar; do \
+        rm -r -- "node_modules/$package" && cp -a "/patches/$package" "node_modules/$package" || exit 1; \
+    done \
+    && for directory in node_modules/glob/node_modules plugins/reportsDashboards/node_modules; do \
+        rm -r -- "$directory/brace-expansion" && cp -a /patches/brace-expansion-v1 "$directory/brace-expansion" || exit 1; \
+    done \
+    && for directory in node_modules/express-rate-limit/node_modules plugins/securityDashboards/node_modules; do \
+        rm -r -- "$directory/ip-address" && cp -a /patches/ip-address "$directory/ip-address" || exit 1; \
+    done
+USER wazuh-dashboard
+
+FROM dashboard-high-candidate AS dashboard-without-imported-maps-candidate
 USER root
 RUN /usr/share/wazuh-dashboard/bin/opensearch-dashboards-plugin remove customImportMapDashboards --allow-root \
     && test ! -d /usr/share/wazuh-dashboard/plugins/customImportMapDashboards
