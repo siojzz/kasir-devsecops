@@ -27,3 +27,47 @@ Compose Wazuh yang berjalan berasal dari `/home/rey/wazuh-install/wazuh-docker/s
 - **Indexer dan Dashboard.** Scan paket OS kandidat resmi 4.14.11 masing-masing melaporkan 0 temuan. Pengukuran ini mencakup paket Amazon Linux. Java dan Node.js masih memerlukan pemindaian aplikasi penuh.
 
 Rilis Manager 4.14.11 resmi memiliki 283 temuan, termasuk 130 High dan 10 Critical. Kandidat patch Python memiliki **253 temuan, 114 High, dan 6 Critical**. Kandidat sengaja dipisahkan dari stack Wazuh aktif karena temuan Filebeat masih memblokir rilis. [Detail scan kandidat dan lokasi paket](trivy/wazuh-manager-candidate-20261201.json) · [Rilis Wazuh Docker](https://github.com/wazuh/wazuh-docker/releases)
+
+### Scan ulang Wazuh aktif
+
+| Komponen 4.14.9 | Cakupan lokal | High | Critical |
+|---|---|---:|---:|
+| Manager | Paket OS dan library aplikasi | 210 | 10 |
+| Indexer | Paket OS | 70 | 0 |
+| Dashboard | Paket OS | 70 | 0 |
+
+Empat temuan Critical Python pada Manager aktif berasal dari `anyio` (CVE-2026-63374), `PyJWT` (CVE-2026-102268), dan dua salinan `certifi` (GHSA-6q48-6c7w-9gw2). Keenam Critical Filebeat pada tabel berikut muncul di Manager aktif dan kandidat. Sumber High pada OS Manager, Indexer, dan Dashboard mencakup OpenSSL dan paket RPM. Daftar per CVE menyertakan versi, lokasi yang dilaporkan Trivy dan digest image. [Temuan High dan Critical Wazuh aktif](trivy/wazuh-active-high-critical-20261201.json)
+
+### Enam Critical pada kandidat Manager
+
+| CVE | Paket | Versi pada Filebeat |
+|---|---|---|
+| CVE-2026-33186 | `google.golang.org/grpc` | 1.29.1 |
+| CVE-2022-23806 | Go standard library | 1.14.12 |
+| CVE-2023-24538 | Go standard library | 1.14.12 |
+| CVE-2023-24540 | Go standard library | 1.14.12 |
+| CVE-2024-24790 | Go standard library | 1.14.12 |
+| CVE-2025-68121 | Go standard library | 1.14.12 |
+
+### Kelompok High pada kandidat Manager
+
+| Target | Paket | High |
+|---|---|---:|
+| Filebeat | Go standard library | 68 |
+| Filebeat | `golang.org/x/crypto` | 15 |
+| Filebeat | `golang.org/x/net` | 14 |
+| Filebeat | `golang.org/x/text` | 5 |
+| Filebeat | `google.golang.org/grpc` | 4 |
+| Filebeat | `github.com/containerd/containerd` | 2 |
+| Filebeat | `klauspost/compress`, `gogo/protobuf`, `sirupsen/logrus`, `docker/distribution`, dan `x/oauth2` | 5 total |
+| Python | `setuptools` bawaan pip, CVE-2025-47273 | 1 |
+
+RPM pada kandidat sudah versi `filebeat-7.10.2-2`, sama dengan paket yang dicantumkan Wazuh. Dokumentasi kompatibilitas menetapkan Filebeat-OSS 7.10.2 dan versi patch yang sama untuk seluruh komponen sentral. Penggantian binary atau upgrade stack memerlukan uji kompatibilitas sampai ke pipeline ingest dan pencarian event. [Daftar paket Wazuh](https://documentation.wazuh.com/current/installation-guide/packages-list.html) · [Panduan kompatibilitas Wazuh](https://documentation.wazuh.com/current/upgrade-guide/index.html)
+
+### Otomatisasi
+
+Tag rilis dan dispatch manual memindai image vendor yang ditetapkan untuk deployment. [Program laporan Trivy](../ops/report-trivy-release.cjs) memverifikasi ID image, mengelompokkan hasil di GitHub Job Summary, dan menghasilkan satu rekaman per CVE dengan target, path, versi terpasang, dan versi perbaikan jika tersedia. Gate menolak setiap High atau Critical dan menyimpan artefak scan ketika job gagal.
+
+Dispatch manual juga menjalankan assessment kandidat Manager secara terpisah. Job itu membangun resep patch, menguji startup tanpa jaringan atau volume deployment, lalu menjalankan scan dan gate yang sama untuk kandidat. Assessment tidak menerapkan image ke stack demo. Gate rilis tetap memakai hasil pemindaian image deployment.
+
+Verifikasi lokal membuktikan bahwa reporter menerima Prometheus patched dengan 0 High/Critical, menolak kandidat Wazuh dengan 114 High dan 6 Critical, dan menolak ID image yang tidak cocok serta scan tanpa target. Workflow lulus Actionlint dan belum dieksekusi di GitHub untuk perubahan ini.

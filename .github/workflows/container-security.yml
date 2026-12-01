@@ -146,9 +146,11 @@ jobs:
             upstream: wazuh/wazuh-dashboard:4.14.9
     steps:
       - uses: actions/checkout@v6
-        if: matrix.compose_service != ''
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
       - name: Scan vendor image for release
         env:
           UPSTREAM: ${{ matrix.upstream }}
@@ -167,13 +169,63 @@ jobs:
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             aquasec/trivy:0.76.2 image --image-src docker --scanners vuln \
             --timeout 12m --format json "$id" > trivy.json
-          jq -e '.Metadata.ImageID != null and (.Results | length > 0)' trivy.json >/dev/null
-          jq -e '[.Results[] | .Vulnerabilities[]? | select(.Severity == "HIGH" or .Severity == "CRITICAL")] | length == 0' trivy.json
+          node ops/report-trivy-release.cjs trivy.json "$id"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
         with:
           name: trivy-${{ matrix.service }}
-          path: trivy.json
+          path: |
+            trivy.json
+            trivy-high-critical.json
+          retention-days: 14
+
+  wazuh_candidate:
+    name: Wazuh Manager candidate assessment
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Build the Wazuh candidate
+        run: |
+          docker build --pull -f monitoring/wazuh/Dockerfile.manager-candidate \
+            -t kasir-wazuh-manager:security-candidate monitoring/wazuh
+      - name: Smoke test with no network or deployment volumes
+        run: |
+          docker run --detach --rm --network none --memory 768m --cpus 1 \
+            --name wazuh-candidate-smoke kasir-wazuh-manager:security-candidate
+          trap 'docker stop --time 4 wazuh-candidate-smoke >/dev/null 2>&1 || true' EXIT
+          for ((attempt = 0; attempt < 12; attempt++)); do
+            if docker exec wazuh-candidate-smoke /var/ossec/bin/wazuh-control status \
+                | grep -F 'wazuh-analysisd is running'; then
+              break
+            fi
+            sleep 4
+          done
+          docker exec wazuh-candidate-smoke /var/ossec/bin/wazuh-control status \
+            | grep -F 'wazuh-analysisd is running'
+          docker exec wazuh-candidate-smoke timeout 20 /var/ossec/bin/wazuh-analysisd -t
+          docker exec wazuh-candidate-smoke /var/ossec/framework/python/bin/python3 -m pip check
+      - name: Scan and enforce candidate policy
+        if: ${{ !cancelled() }}
+        run: |
+          id="$(docker image inspect --format '{{.Id}}' kasir-wazuh-manager:security-candidate)"
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.76.2 image --image-src docker --scanners vuln \
+            --timeout 12m --format json "$id" > trivy.json
+          node ops/report-trivy-release.cjs trivy.json "$id"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
+        with:
+          name: trivy-wazuh-manager-candidate
+          path: |
+            trivy.json
+            trivy-high-critical.json
           retention-days: 14
 
   checkov:
