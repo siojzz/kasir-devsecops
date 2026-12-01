@@ -229,7 +229,7 @@ jobs:
           retention-days: 14
 
   wazuh_os_candidate:
-    name: Wazuh 4.14.9 patch assessment (${{ matrix.role }})
+    name: Wazuh 4.14.9 patch assessment (${{ matrix.role }} / ${{ matrix.target }})
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -249,6 +249,10 @@ jobs:
             digest: e8e2340265feb6f61711d2ba460d04d2dea875ee46de26cd1832da2a3558a341
             runtime_user: wazuh-dashboard
             target: dashboard-node-patched
+          - role: dashboard
+            digest: e8e2340265feb6f61711d2ba460d04d2dea875ee46de26cd1832da2a3558a341
+            runtime_user: wazuh-dashboard
+            target: dashboard-without-imported-maps-candidate
     steps:
       - uses: actions/checkout@v6
         with:
@@ -275,7 +279,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
         with:
-          name: trivy-wazuh-4.14.9-patched-${{ matrix.role }}
+          name: trivy-wazuh-4.14.9-patched-${{ matrix.role }}-${{ matrix.target }}
           path: |
             trivy.json
             trivy-high-critical.json

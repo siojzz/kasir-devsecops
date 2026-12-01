@@ -76,6 +76,12 @@ Saya membangun ketiga kandidat dari digest image Wazuh 4.14.9 dan menerapkan pak
 
 Critical Dashboard tersisa adalah CVE-2026-85061 di `plugins/customImportMapDashboards/node_modules/maplibre-gl/package.json`. Versi terpasang 2.4.0 dan versi perbaikan dilaporkan mulai 6.4.1. Kenaikan versi mayor ini memerlukan rebuild dan pengujian plugin. Kandidat masih tertahan oleh gate rilis. Stack aktif telah diperiksa dan koneksi Filebeat ke Indexer lulus. [Bukti OS dan Manager](trivy/wazuh-os-patch-20261201.json) · [Dashboard sebelum patch paket Node](trivy/wazuh-dashboard-patched-full-20261201.json) · [Dashboard sesudah patch paket Node](trivy/wazuh-dashboard-os-node-patched-20261201.json)
 
+### Dashboard untuk demo tanpa peta impor
+
+Kandidat `dashboard-without-imported-maps-candidate` memakai perintah resmi OpenSearch untuk menghapus plugin `customImportMapDashboards` beserta salinan `maplibre-gl` 2.4.0 dan bundle plugin. CLI OpenSearch Dashboards 2.19.6 berjalan dan server mencapai tahap setup 50 plugin, termasuk `wazuh`, `wazuhCore`, dan `wazuhCheckUpdates`, dalam container tanpa jaringan. Integrasi kandidat dengan Indexer belum diuji.
+
+Pemindaian penuh Trivy pada ID image `sha256:6fcf37c1d23e8bff308223634cbf4d241455ddab86d4847c4e4180c90310cf0e` menghasilkan **60 High dan 0 Critical**. CVE-2026-85061 hilang dari hasil scan tanpa pengecualian. Gate tetap gagal karena 60 High. Kemampuan mengimpor peta absen dari kandidat. Dashboard aktif dan profil kandidat dengan fitur peta tetap tersedia. [Bukti scan Dashboard tanpa peta impor](trivy/wazuh-dashboard-no-imported-maps-20261201.json) · [Manajemen plugin OpenSearch Dashboards](https://docs.opensearch.org/latest/install-and-configure/install-dashboards/plugins/)
+
 ### Otomatisasi
 
 Tag rilis dan dispatch manual memindai image vendor yang ditetapkan untuk deployment. [Program laporan Trivy](../ops/report-trivy-release.cjs) memverifikasi ID image, mengelompokkan hasil di GitHub Job Summary, dan menghasilkan satu rekaman per CVE dengan target, path, versi terpasang, dan versi perbaikan jika tersedia. Gate menolak setiap High atau Critical dan menyimpan artefak scan ketika job gagal.

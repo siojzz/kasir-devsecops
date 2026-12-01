@@ -35,4 +35,10 @@ COPY --from=dashboard-node-packages /patch/node_modules/tar/ /usr/share/wazuh-da
 USER wazuh-dashboard
 RUN cd /usr/share/wazuh-dashboard && ./node/bin/node -e "const assert = require('node:assert/strict'); assert.equal(require('handlebars').compile('{{x}}')({x: 'ok'}), 'ok'); assert.equal(typeof require('proxy-addr').compile, 'function'); assert.equal(typeof require('tar').list, 'function')"
 
+FROM dashboard-node-patched AS dashboard-without-imported-maps-candidate
+USER root
+RUN /usr/share/wazuh-dashboard/bin/opensearch-dashboards-plugin remove customImportMapDashboards --allow-root \
+    && test ! -d /usr/share/wazuh-dashboard/plugins/customImportMapDashboards
+USER wazuh-dashboard
+
 FROM os-patched AS os-candidate
