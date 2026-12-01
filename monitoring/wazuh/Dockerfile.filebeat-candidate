@@ -28,7 +28,12 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
       -require=google.golang.org/genproto@v0.0.0-20260526163538-3dc84a4a5aaa \
     && go list -deps ./filebeat > /tmp/filebeat-packages \
     && ! grep -Eq '^github[.]com/elastic/beats(/v7)?/packetbeat(/|$)' /tmp/filebeat-packages \
-    && go build -p 2 -trimpath -ldflags '-s -w' -o /out/filebeat ./filebeat
+    && go build -p 2 -trimpath -ldflags '-s -w' -o /out/filebeat ./filebeat \
+    && sha256sum /out/filebeat | cut -d ' ' -f 1 > /tmp/filebeat-sha256
+
+FROM scratch AS filebeat-build-evidence
+COPY --from=filebeat-build /tmp/filebeat-packages /filebeat-packages.txt
+COPY --from=filebeat-build /tmp/filebeat-sha256 /filebeat-sha256.txt
 
 FROM ${MANAGER_IMAGE} AS manager-with-patched-grpc
 COPY --from=filebeat-build /out/filebeat /usr/share/filebeat/bin/filebeat

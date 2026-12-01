@@ -244,12 +244,19 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
+      - name: Enable the containerd image store for Manager digests
+        if: matrix.role == 'manager'
+        id: wazuh_docker
+        uses: docker/setup-docker-action@3f1ab1ab0e29231562e4db4ca600c1a49653bac6 # v5.7.0
+        with:
+          daemon-config: '{"features":{"containerd-snapshotter":true}}'
       - name: Build and scan the patched image
         env:
           ROLE: ${{ matrix.role }}
           DIGEST: ${{ matrix.digest }}
           RUNTIME_USER: ${{ matrix.runtime_user }}
           TARGET: ${{ matrix.target }}
+          DOCKER_SOCKET: ${{ steps.wazuh_docker.outputs.sock || '/var/run/docker.sock' }}
         run: |
           image="kasir-wazuh-$ROLE:os-assessment"
           docker build --pull --target "$TARGET" -f monitoring/wazuh/Dockerfile.os-candidate \
@@ -264,10 +271,28 @@ jobs:
               --path.home /usr/share/filebeat --path.config /etc/filebeat --path.data /tmp/filebeat
           fi
           id="$(docker image inspect --format '{{.Id}}' "$image")"
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+          docker run --rm -v "$DOCKER_SOCKET:/var/run/docker.sock" \
+            -v wazuh-release-trivy-cache:/root/.cache/trivy \
             aquasec/trivy:0.76.2 image --image-src docker --scanners vuln \
             --timeout 12m --format json "$id" > trivy.json
-          node ops/report-trivy-release.cjs trivy.json "$id"
+          if node ops/report-trivy-release.cjs trivy.json "$id"; then
+            exit 0
+          fi
+          if [[ "$ROLE" != manager ]]; then
+            exit 1
+          fi
+          docker build -f monitoring/wazuh/Dockerfile.filebeat-candidate \
+            --build-arg "MANAGER_IMAGE=kasir-wazuh-manager:os-assessment" \
+            --target filebeat-build-evidence --output type=local,dest=filebeat-evidence monitoring/wazuh
+          binary_hash="$(docker run --rm --network none --entrypoint /usr/bin/sha256sum "$id" \
+            /usr/share/filebeat/bin/filebeat | cut -d ' ' -f 1)"
+          node ops/write-wazuh-filebeat-vex.cjs trivy.json "$id" filebeat-evidence "$binary_hash" filebeat.openvex.json
+          docker run --rm -v "$DOCKER_SOCKET:/var/run/docker.sock" \
+            -v wazuh-release-trivy-cache:/root/.cache/trivy \
+            -v "$PWD/filebeat.openvex.json:/filebeat.openvex.json:ro" \
+            aquasec/trivy:0.76.2 image --image-src docker --scanners vuln --timeout 12m --skip-db-update \
+            --vex /filebeat.openvex.json --show-suppressed --format json "$id" > trivy-assessed.json
+          node ops/report-trivy-release.cjs trivy-assessed.json "$id" trivy-assessed-high-critical.json
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
         with:
@@ -275,6 +300,10 @@ jobs:
           path: |
             trivy.json
             trivy-high-critical.json
+            filebeat-evidence/
+            filebeat.openvex.json
+            trivy-assessed.json
+            trivy-assessed-high-critical.json
           retention-days: 14
 
   checkov:
