@@ -9,10 +9,15 @@ const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'))
 assert.equal(report.Metadata?.ImageID, expectedImageId, 'Trivy scanned a different image')
 assert.ok(Array.isArray(report.Results) && report.Results.length > 0, 'Trivy returned no scanned targets')
 
+const bySeverity = { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0, UNKNOWN: 0 }
 const findings = report.Results.flatMap((result) => {
   assert.ok(result.Target && result.Type, 'Trivy result has no target or package type')
   const vulnerabilities = result.Vulnerabilities ?? []
   assert.ok(Array.isArray(vulnerabilities), 'Invalid Trivy vulnerability result')
+  for (const { Severity } of vulnerabilities) {
+    const severity = Object.hasOwn(bySeverity, Severity) ? Severity : 'UNKNOWN'
+    bySeverity[severity]++
+  }
   return vulnerabilities
     .filter(({ Severity }) => Severity === 'HIGH' || Severity === 'CRITICAL')
     .map(({ VulnerabilityID, Severity, PkgName, PkgPath, InstalledVersion, FixedVersion }) => ({
@@ -30,7 +35,7 @@ findings.sort((a, b) => a.severity.localeCompare(b.severity) ||
   a.target.localeCompare(b.target) || a.package.localeCompare(b.package) || a.id.localeCompare(b.id))
 const high = findings.filter(({ severity }) => severity === 'HIGH').length
 const critical = findings.length - high
-fs.writeFileSync(outputPath, JSON.stringify({ imageId: expectedImageId, high, critical, findings }, null, 2) + '\n')
+fs.writeFileSync(outputPath, JSON.stringify({ imageId: expectedImageId, high, critical, bySeverity, findings }, null, 2) + '\n')
 
 const safeCell = (value) => String(value ?? '').replace(/[\r\n]/g, ' ')
   .replace(/[&<>|\\\[\]()*_!\x60]/g, (char) => '&#' + char.charCodeAt(0) + ';')
@@ -49,6 +54,8 @@ const lines = [
   'Image ' + expectedImageId,
   '',
   '**High ' + high + ' · Critical ' + critical + '**',
+  '',
+  'All severities: ' + Object.entries(bySeverity).map(([severity, count]) => severity + ' ' + count).join(' · '),
   ''
 ]
 if (findings.length) {

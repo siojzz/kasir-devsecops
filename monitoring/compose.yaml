@@ -161,6 +161,7 @@ services:
       args:
         SOURCE_REPO: alertmanager
         SOURCE_COMMIT: cc2a702d3833dcdb115465827b2820cdef8a0a38
+        MODULE_TAG: v0.35.1
         SERVICE: alertmanager
         SECONDARY: amtool
         VERSION: 0.35.1

@@ -2,6 +2,32 @@
 
 Lingkungan Docker Desktop lokal, 1 Desember 2026. Gate rilis tetap memblokir High dan Critical. Hasil kandidat dibedakan dari image yang dipasang.
 
+## Audit semua severity
+
+Trivy 0.77.0 memindai 13 image aktif dan menemukan **154 temuan mentah**. Lima image aplikasi dan pendukung Kasir melaporkan 0 temuan. Seluruh temuan awal berasal dari delapan image Wazuh dan monitoring yang kemudian dibangun ulang sebagai kandidat terpisah. [Bukti semua severity pada image aktif](trivy/active-all-severities-20261201.json)
+
+| Komponen | Temuan mentah aktif | Temuan mentah kandidat |
+|---|---:|---:|
+| Wazuh Manager | 19 | 6 |
+| Wazuh Dashboard | 92 | 13 |
+| Wazuh Indexer | 8 | 0 |
+| Grafana | 21 | 2 |
+| Prometheus | 4 | 0 |
+| Alertmanager | 6 | 0 |
+| Pushgateway | 2 | 0 |
+| Blackbox Exporter | 2 | 0 |
+| **Total** | **154** | **21** |
+
+Kandidat masih memiliki 18 Medium, 1 Low, 1 Unknown, dan 1 High mentah. Uji OpenVEX pada digest Manager kandidat kembali menilai High Packetbeat sebagai `not_affected`, sehingga total penilaian kandidat adalah 20. Image demo dipulihkan dengan digest dan volume yang sama setelah Docker Desktop berhenti dan bind mount WSL terputus. Patch tahap ini tetap di image kandidat. [Temuan setiap kandidat berdasarkan digest](trivy/candidates-all-severities-20261201.json)
+
+- **Manager.** Go 1.27.4 dan paket Go/Python patched menutup 13 temuan mentah. Lima Medium masih terlapor pada Filebeat/Beats dan `github.com/docker/distribution`. Trivy belum mencatat versi perbaikan untuk jalur modul Distribution v2. Graf kompilasi kandidat tidak memuat `github.com/docker/distribution/registry/client`, paket yang disebut Go Vulnerability Database. Perubahan ini baru dicatat sebagai bukti investigasi pada Medium. [Advisory Go Database](https://pkg.go.dev/vuln/GO-2026-6778) · [Filebeat yang didukung Wazuh](https://documentation.wazuh.com/current/upgrade-guide/index.html)
+- **Dashboard.** Pembaruan Node.js menutup temuan pada DOMPurify, Hono, Wreck, Minimatch, dan paket lain. Sisa 13 adalah AWS SDK v2, Joi, json-2-csv, dan UUID. Advisory AWS tidak menyediakan patch v2. Migrasi SDK dan pembaruan mayor Joi, json-2-csv, serta UUID memerlukan verifikasi pemanggil vendor dan fitur terkait. [Advisory AWS SDK v2](https://github.com/aws/aws-sdk-js/security/advisories/GHSA-j965-2qgj-vjmq)
+- **Indexer dan monitoring.** Patch JAR Log4j, HttpClient, dan org.json menghasilkan 0 pada Indexer. Empat layanan Prometheus menghasilkan 0 setelah rebuild dengan Go 1.27.4 dan x/crypto 0.59.0. Grafana tersisa dua temuan dalam binary server dan plugin Prometheus, setelah patch paket Alpine dan pengeluaran datasource yang tidak dipakai demo. [Rilis Go](https://go.dev/doc/devel/release) · [Rilis Grafana yang dipakai](https://grafana.com/grafana/download/13.3.2?edition=oss&platform=linux)
+
+Tiga kandidat Wazuh lulus uji integrasi TLS dan pengindeksan event IDS sintetis. Blackbox, Pushgateway, Alertmanager, dan Grafana merespons endpoint smoke test. Promtool dan Amtool menerima konfigurasi aktif, termasuk 11 rule Prometheus. Sebanyak 25 tes backend lulus, lint frontend selesai dengan tiga peringatan React, dan Actionlint serta Checkov Dockerfile lulus.
+
+GitHub Actions dipatok ke digest Trivy 0.77.0, mencocokkan ID image, dan memuat jumlah setiap severity pada laporan rilis. Push branch akan memicu scan monitoring dan Wazuh bersama pemeriksaan repo lain. Patch dan bukti tahap ini tersimpan lokal karena prasyarat semua severity 0 belum tercapai. Workflow GitHub pada perubahan ini belum dijalankan. [Workflow GitHub Actions](../.github/workflows/container-security.yml)
+
 ## Monitoring Kasir
 
 | Komponen | Lokasi yang terdeteksi | Tindakan |

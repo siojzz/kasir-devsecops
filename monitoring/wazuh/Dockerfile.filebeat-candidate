@@ -2,7 +2,7 @@
 #checkov:skip=CKV_DOCKER_3:The Manager vendor entrypoint requires its original startup user.
 #checkov:skip=CKV_DOCKER_2:The candidate inherits Manager startup and is health-checked during assessment.
 ARG MANAGER_IMAGE=kasir-wazuh-manager:os-python-candidate
-FROM golang:1.27.3-alpine@sha256:fa3d596898d9f126af7c01d14ee7597bab3f39cccf392ef36b69fe77cd681f18 AS filebeat-source
+FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS filebeat-source
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOMAXPROCS=2 GOFLAGS=-mod=mod
 WORKDIR /src
 
@@ -14,15 +14,22 @@ RUN apk add --no-cache git \
     && test "$(git rev-parse HEAD)" = aacf9ecd9c494aa0908f61fbca82c906b16562a8
 
 FROM filebeat-source AS filebeat-build
+COPY filebeat-mqtt-token.patch /tmp/filebeat-mqtt-token.patch
 
 # Match the split RPC/API modules required by gRPC to avoid duplicate packages.
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    go mod edit -go=1.26.0 \
-      -require=github.com/containerd/containerd@v1.7.33 \
+    git apply /tmp/filebeat-mqtt-token.patch \
+    && go mod edit -go=1.26.0 \
+      -require=github.com/containerd/containerd@v1.7.36 \
       -require=github.com/docker/distribution@v2.8.2+incompatible \
+      -require=github.com/eclipse/paho.mqtt.golang@v1.5.1 \
       -require=github.com/gogo/protobuf@v1.3.2 \
+      -require=github.com/gorilla/websocket@v1.5.3 \
       -require=github.com/klauspost/compress@v1.18.7 \
+      -require=github.com/miekg/dns@v1.1.25 \
       -require=github.com/sirupsen/logrus@v1.9.3 \
+      -require=go.elastic.co/apm@v1.11.0 \
+      -require=golang.org/x/crypto@v0.59.0 \
       -require=golang.org/x/net@v0.62.0 \
       -require=google.golang.org/grpc@v1.83.2 \
       -require=google.golang.org/genproto@v0.0.0-20260526163538-3dc84a4a5aaa \

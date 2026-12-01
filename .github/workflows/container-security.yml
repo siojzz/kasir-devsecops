@@ -10,6 +10,9 @@ on:
 permissions:
   contents: read
 
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
 concurrency:
   group: security-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -98,9 +101,9 @@ jobs:
           docker build --pull -f "$DOCKERFILE" -t "$image" "${CONTEXT:-.}"
           id="$(docker image inspect --format '{{.Id}}' "$image")"
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            aquasec/trivy:0.76.2 image --image-src docker --scanners vuln \
+            "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
             --timeout 12m --format json "$id" > trivy.json
-          jq -e '.Metadata.ImageID != null and (.Results | length > 0)' trivy.json >/dev/null
+          jq -e --arg id "$id" '.Metadata.ImageID == $id and (.Results | length > 0)' trivy.json >/dev/null
           jq -r '[.Results[] | .Vulnerabilities[]?] | group_by(.Severity)[] | "\(.[0].Severity): \(length)"' trivy.json
           if [[ "$SERVICE" == backend ]]; then
             jq -e '[.Results[] | .Vulnerabilities[]?] | length == 0' trivy.json
@@ -116,7 +119,7 @@ jobs:
 
   vendor:
     name: Monitoring release image (${{ matrix.service }})
-    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -155,7 +158,7 @@ jobs:
           docker compose -f monitoring/compose.yaml build --pull "$COMPOSE_SERVICE"
           id="$(docker image inspect --format '{{.Id}}' "$IMAGE")"
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            aquasec/trivy:0.76.2 image --image-src docker --scanners vuln \
+            "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
             --timeout 12m --format json "$id" > trivy.json
           node ops/report-trivy-release.cjs trivy.json "$id"
       - uses: actions/upload-artifact@v7
@@ -204,7 +207,7 @@ jobs:
         run: |
           id="$(docker image inspect --format '{{.Id}}' kasir-wazuh-manager:security-candidate)"
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            aquasec/trivy:0.76.2 image --image-src docker --scanners vuln \
+            "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
             --timeout 12m --format json "$id" > trivy.json
           node ops/report-trivy-release.cjs trivy.json "$id"
       - uses: actions/upload-artifact@v7
@@ -218,7 +221,7 @@ jobs:
 
   wazuh_os_candidate:
     name: Wazuh 4.14.9 release image (${{ matrix.role }})
-    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -273,7 +276,7 @@ jobs:
           id="$(docker image inspect --format '{{.Id}}' "$image")"
           docker run --rm -v "$DOCKER_SOCKET:/var/run/docker.sock" \
             -v wazuh-release-trivy-cache:/root/.cache/trivy \
-            aquasec/trivy:0.76.2 image --image-src docker --scanners vuln \
+            "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
             --timeout 12m --format json "$id" > trivy.json
           if node ops/report-trivy-release.cjs trivy.json "$id"; then
             exit 0
@@ -290,7 +293,7 @@ jobs:
           docker run --rm -v "$DOCKER_SOCKET:/var/run/docker.sock" \
             -v wazuh-release-trivy-cache:/root/.cache/trivy \
             -v "$PWD/filebeat.openvex.json:/filebeat.openvex.json:ro" \
-            aquasec/trivy:0.76.2 image --image-src docker --scanners vuln --timeout 12m --skip-db-update \
+            "$TRIVY_IMAGE" image --image-src docker --scanners vuln --timeout 12m --skip-db-update \
             --vex /filebeat.openvex.json --show-suppressed --format json "$id" > trivy-assessed.json
           node ops/report-trivy-release.cjs trivy-assessed.json "$id" trivy-assessed-high-critical.json
       - uses: actions/upload-artifact@v7
@@ -353,7 +356,7 @@ jobs:
           STAGING: ${{ needs.staging.result }}
           VENDOR: ${{ needs.vendor.result }}
           WAZUH: ${{ needs.wazuh_os_candidate.result }}
-          RELEASE_CHECK: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' }}
+          RELEASE_CHECK: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
         run: |
           test "$SOURCE,$IMAGE,$CHECKOV,$STAGING" = success,success,success,success
           if [[ "$RELEASE_CHECK" == true ]]; then

@@ -1,5 +1,6 @@
 """Verify a local Wazuh Compose installation using disposable staging resources."""
 
+import argparse
 import json
 import os
 import shutil
@@ -33,10 +34,10 @@ def wait_for(description, check, timeout=120):
     raise RuntimeError(f"Timed out: {description}")
 
 
-def verify():
+def verify(images):
     original = capture(["docker", "compose", "config", "--format", "json"], check=True)
     config = json.loads(original.stdout)
-    if set(config["services"]) != set(IMAGES):
+    if set(config["services"]) != set(images):
         raise RuntimeError("Run this command from the Wazuh single-node Compose directory")
 
     project = "kasir-wazuh-check-" + uuid.uuid4().hex[:8]
@@ -47,7 +48,7 @@ def verify():
         image_ids = {}
         suricata_volume = None
         for name, service in config["services"].items():
-            image = IMAGES[name]
+            image = images[name]
             image_ids[name] = capture(
                 ["docker", "image", "inspect", "--format", "{{.Id}}", image], check=True
             ).stdout.strip()
@@ -98,7 +99,7 @@ def verify():
             volume = setup.stdout.strip()
             base = ["docker", "run", "--rm", "--network", "none", "--user", "0",
                     "-v", f"{volume}:/staging-log", "--entrypoint", "/bin/sh"]
-            capture(base + [IMAGES["wazuh.manager"], "-ec", "touch /staging-log/eve.json"], check=True)
+            capture(base + [images["wazuh.manager"], "-ec", "touch /staging-log/eve.json"], check=True)
             started = capture(compose + ["up", "-d", "--pull", "never"])
             if started.returncode:
                 raise RuntimeError("Docker Compose could not start staging")
@@ -136,7 +137,7 @@ def verify():
                           "signature": marker, "category": "Synthetic verification", "severity": 3},
             }
             capture(
-                base[:2] + ["-i"] + base[2:] + [IMAGES["wazuh.manager"], "-ec",
+                base[:2] + ["-i"] + base[2:] + [images["wazuh.manager"], "-ec",
                                                "cat >> /staging-log/eve.json"],
                 input=json.dumps(event) + "\n", check=True
             )
@@ -154,4 +155,10 @@ def verify():
 
 
 if __name__ == "__main__":
-    verify()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--image-tag", help="Use the same local candidate tag for all three Wazuh images.")
+    args = parser.parse_args()
+    images = IMAGES
+    if args.image_tag:
+        images = {service: f"kasir-wazuh-{service.split('.')[1]}:{args.image_tag}" for service in IMAGES}
+    verify(images)
