@@ -4,6 +4,7 @@ FROM golang:1.27.3-alpine@sha256:fa3d596898d9f126af7c01d14ee7597bab3f39cccf392ef
 
 ARG SOURCE_REPO
 ARG SOURCE_COMMIT
+ARG MODULE_TAG
 ARG SERVICE
 ARG VERSION
 ARG SECONDARY
@@ -17,9 +18,14 @@ WORKDIR /src
 RUN printf '%s\n' "$RUNTIME_IMAGE" | grep -Eq '@sha256:[0-9a-f]{64}$' \
     && apk add --no-cache git \
     && git init . \
-    && git fetch --depth=1 "https://github.com/prometheus/${SOURCE_REPO}.git" "$SOURCE_COMMIT" \
+    && git remote add origin "https://github.com/prometheus/${SOURCE_REPO}.git" \
+    && git fetch --depth=1 origin "$SOURCE_COMMIT" \
     && git checkout --detach FETCH_HEAD \
-    && test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+    && test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT" \
+    && if [ -n "$MODULE_TAG" ]; then \
+       git fetch --depth=1 origin "refs/tags/$MODULE_TAG:refs/tags/$MODULE_TAG" \
+       && test "$(git rev-parse "refs/tags/$MODULE_TAG^{}")" = "$SOURCE_COMMIT"; \
+    fi
 
 # Reuse version-matched upstream UI assets for the server applications.
 RUN if [ -n "$UI_SHA256" ]; then \
@@ -29,8 +35,15 @@ RUN if [ -n "$UI_SHA256" ]; then \
        && rm /tmp/ui.tar.gz; \
     fi
 
+# Prometheus's release process generates the Go embed manifest from the supplied UI.
+RUN if [ "$SOURCE_REPO" = prometheus ]; then \
+       apk add --no-cache bash gzip && bash scripts/compress_assets.sh; \
+    fi
+
 # The vendor binaries embed the vulnerable Go dependency.
-RUN go get golang.org/x/net@v0.62.0 \
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    go get golang.org/x/net@v0.62.0 \
     && mkdir -p /out \
     && flags="-s -w -X github.com/prometheus/common/version.Version=$VERSION -X github.com/prometheus/common/version.Revision=$SOURCE_COMMIT" \
     && if [ -n "$SECONDARY" ]; then \

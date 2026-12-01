@@ -124,7 +124,8 @@ jobs:
       matrix:
         include:
           - service: prometheus
-            upstream: prom/prometheus:v3.16.0
+            image: kasir-prometheus:patched
+            compose_service: prometheus
           - service: grafana
             image: kasir-grafana:patched
             compose_service: grafana

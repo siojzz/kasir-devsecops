@@ -47,5 +47,16 @@
                         "bin/alertmanager",
                         "bin/amtool"
                     ]
+    },
+    {
+        "Service":  "prometheus",
+        "ImageID":  "sha256:b29dd8dd46f7342913b7d065fea4783de9464aeda27b8a8b8bb8ed4dbe2a589b",
+        "Total":  4,
+        "High":  0,
+        "Critical":  0,
+        "Targets":  [
+                        "bin/prometheus",
+                        "bin/promtool"
+                    ]
     }
 ]

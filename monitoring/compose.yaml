@@ -4,7 +4,22 @@ name: kasir-monitoring
 services:
   # PROMETHEUS - METRICS COLLECTION
   prometheus:
-    image: prom/prometheus:v3.16.0
+    image: kasir-prometheus:patched
+    build:
+      context: .
+      dockerfile: Dockerfile.prometheus-tools
+      args:
+        SOURCE_REPO: prometheus
+        SOURCE_COMMIT: e2e28adeee2c5883d000fc82aca6008cfbf7e96d
+        MODULE_TAG: v0.316.0
+        SERVICE: prometheus
+        SECONDARY: promtool
+        VERSION: 3.16.0
+        RUNTIME_IMAGE: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+        UI_SHA256: 000a45231f6dd22a5703218aad3ee11da125c8a44d1824a27670416c07531001
+        UI_DIR: web/ui
+        BUILD_TAGS: builtinassets
+        METRICS_PORT: "9090"
     container_name: kasir-prometheus
     restart: unless-stopped
     command:
