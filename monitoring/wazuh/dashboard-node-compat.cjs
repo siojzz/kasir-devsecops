@@ -36,49 +36,53 @@ module.exports = Object.assign(uuid.v4, uuid)
 }
 
 const dashboardRequire = require('node:module').createRequire(path.resolve('package.json'))
-const cidrPath = dashboardRequire.resolve('ip-cidr')
-let source = fs.readFileSync(cidrPath, 'utf8')
-for (const [legacy, replacement] of [
-  [
-    'const address = createAddress(cidr);',
-    `let address;
-    try {
-      address = createAddress(cidr);
-    } catch (error) {
-      if (!(error instanceof ipAddress.AddressError)) throw error;
-      this._isValid = false;
-      return;
-    }`,
-  ],
-  ['address.isValid() && ', ''],
-  ['address.bigInteger()', 'address.bigInt()'],
-  ['.fromBigInteger(address)', '.fromBigInt(BigInt(address.toString()))'],
-  ['.fromBigInteger(num)', '.fromBigInt(BigInt(num.toString()))'],
-  [
-    'address = new this.ipAddressType(address);',
-    `try {
-          address = new this.ipAddressType(address);
-        } catch (error) {
-          if (error instanceof ipAddress.AddressError) return false;
-          throw error;
-        }`,
-  ],
-]) {
-  assert.ok(source.includes(legacy), `Expected ip-cidr expression is absent: ${legacy}`)
-  source = source.replaceAll(legacy, replacement)
+if (fs.existsSync('node_modules/ip-cidr')) {
+  const cidrPath = dashboardRequire.resolve('ip-cidr')
+  let source = fs.readFileSync(cidrPath, 'utf8')
+  for (const [legacy, replacement] of [
+    [
+      'const address = createAddress(cidr);',
+      `let address;
+      try {
+        address = createAddress(cidr);
+      } catch (error) {
+        if (!(error instanceof ipAddress.AddressError)) throw error;
+        this._isValid = false;
+        return;
+      }`,
+    ],
+    ['address.isValid() && ', ''],
+    ['address.bigInteger()', 'address.bigInt()'],
+    ['.fromBigInteger(address)', '.fromBigInt(BigInt(address.toString()))'],
+    ['.fromBigInteger(num)', '.fromBigInt(BigInt(num.toString()))'],
+    [
+      'address = new this.ipAddressType(address);',
+      `try {
+            address = new this.ipAddressType(address);
+          } catch (error) {
+            if (error instanceof ipAddress.AddressError) return false;
+            throw error;
+          }`,
+    ],
+  ]) {
+    assert.ok(source.includes(legacy), `Expected ip-cidr expression is absent: ${legacy}`)
+    source = source.replaceAll(legacy, replacement)
+  }
+  fs.writeFileSync(cidrPath, source)
 }
-fs.writeFileSync(cidrPath, source)
 
 for (const root of ['.', 'plugins/alertingDashboards', 'plugins/reportsDashboards']) {
   const load = require('node:module').createRequire(path.resolve(root, 'package.json'))
   assert.equal(load('decode-uri-component')('Halo%20Kasir'), 'Halo Kasir')
 }
-const CIDR = dashboardRequire('ip-cidr')
-assert.equal(new CIDR('invalid').isValid(), false)
-assert.deepEqual(new CIDR('192.0.2.0/30').toArray(), ['192.0.2.0', '192.0.2.1', '192.0.2.2', '192.0.2.3'])
-assert.equal(new CIDR('192.0.2.0/30').contains('invalid'), false)
-assert.equal(new CIDR('192.0.2.0/30').contains('2001:db8::1'), false)
-assert.equal(new CIDR('2001:db8::/32').contains('2001:db8::1'), true)
+if (fs.existsSync('node_modules/ip-cidr')) {
+  const CIDR = dashboardRequire('ip-cidr')
+  assert.equal(new CIDR('invalid').isValid(), false)
+  assert.deepEqual(new CIDR('192.0.2.0/30').toArray(), ['192.0.2.0', '192.0.2.1', '192.0.2.2', '192.0.2.3'])
+  assert.equal(new CIDR('192.0.2.0/30').contains('invalid'), false)
+  assert.equal(new CIDR('192.0.2.0/30').contains('2001:db8::1'), false)
+  assert.equal(new CIDR('2001:db8::/32').contains('2001:db8::1'), true)
+}
 for (const method of ['get', 'set', 'remove']) {
   assert.equal(typeof dashboardRequire('js-cookie')[method], 'function')
 }
@@ -105,9 +109,13 @@ for (const [file, input] of [
 ]) {
   const original = fs.readFileSync(file, 'utf8')
   const previous = `_json2Csv.default.json2csvAsync(${input}, options)`
-  assert.ok(original.includes(previous), `Expected CSV export call is absent from ${file}`)
-  const updated = `Promise.resolve().then(() => _json2Csv.default.json2csv(${input}, options))`
-  fs.writeFileSync(file, original.replace(previous, updated))
+  if (original.includes(previous)) {
+    const updated = `Promise.resolve().then(() => _json2Csv.default.json2csv(${input}, options))`
+    fs.writeFileSync(file, original.replace(previous, updated))
+  } else {
+    assert.ok(original.includes(`(0, _json2Csv.json2csv)(${input}, options)`),
+      `Expected CSV export call is absent from ${file}`)
+  }
   const load = require('node:module').createRequire(path.resolve(file))
   const csv = load('json-2-csv').json2csv([{ user: { name: 'Ayu' }, status: 'ok' }], {
     delimiter: { field: ';', eol: '\n' },

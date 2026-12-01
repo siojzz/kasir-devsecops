@@ -40,16 +40,16 @@ WORKDIR /patch
 RUN npm install --ignore-scripts --omit=dev --no-audit --no-fund --save-exact --install-strategy=nested \
     @hapi/content@6.0.3 @hapi/inert@7.1.1 @hapi/wreck@18.1.2 @hono/node-server@2.1.6 \
     @modelcontextprotocol/sdk@1.32.0 @tootallnate/once@2.0.1 axios@1.20.0 basic-ftp@6.2.4 body-parser@2.4.0 \
-    brace-expansion@2.1.7 brace-expansion-v1@npm:brace-expansion@1.1.21 cookie@0.7.0 dompurify@3.4.17 \
+    brace-expansion@2.1.7 brace-expansion-v1@npm:brace-expansion@1.1.21 cookie@0.7.0 cross-spawn@7.1.0 dompurify@3.4.17 \
     fast-uri@3.1.9 follow-redirects@1.16.2 form-data@4.0.6 hono@4.13.16 ip-address@10.7.4 js-yaml@4.3.2 \
-    minimatch@11.0.1 moment@2.31.0 node-forge@1.4.3 qs@6.16.1 serialize-javascript@7.1.3 tar@7.5.21
+    minimatch@11.0.7 moment@2.31.0 node-forge@1.4.3 qs@6.16.1 serialize-javascript@7.1.3 tar@7.5.21
 
 FROM dashboard-node-patched AS dashboard-high-candidate
 USER root
 WORKDIR /usr/share/wazuh-dashboard
 RUN --mount=type=bind,from=dashboard-high-packages,source=/patch/node_modules,target=/patches \
     for package in @hapi/content @hapi/inert @hapi/wreck @hono/node-server @modelcontextprotocol/sdk \
-        axios body-parser brace-expansion cookie dompurify fast-uri follow-redirects form-data hono \
+        axios body-parser brace-expansion cookie cross-spawn dompurify fast-uri follow-redirects form-data hono \
         js-yaml minimatch moment node-forge qs serialize-javascript tar; do \
         rm -r -- "node_modules/$package" && cp -a "/patches/$package" "node_modules/$package" || exit 1; \
     done \
@@ -57,6 +57,7 @@ RUN --mount=type=bind,from=dashboard-high-packages,source=/patch/node_modules,ta
         rm -r -- "$directory/brace-expansion" && cp -a /patches/brace-expansion-v1 "$directory/brace-expansion" || exit 1; \
     done \
     && for directory in node_modules/express-rate-limit/node_modules plugins/securityDashboards/node_modules; do \
+        [ -d "$directory/ip-address" ] || continue; \
         rm -r -- "$directory/ip-address" && cp -a /patches/ip-address "$directory/ip-address" || exit 1; \
     done \
     && for directory in plugins/reportsDashboards/node_modules plugins/wazuh/node_modules; do \
@@ -111,6 +112,33 @@ RUN --mount=type=bind,from=dashboard-runtime,source=/patch,target=/patches \
         cp -a /patches/node_modules/json-2-csv "$directory/json-2-csv"; \
     done; \
     ./node/bin/node /patches/dashboard-node-compat.cjs
+USER wazuh-dashboard
+
+FROM node:22.23.5-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS dashboard-modern-packages
+WORKDIR /patch
+RUN npm install --ignore-scripts --omit=dev --no-audit --no-fund --save-exact --install-strategy=nested \
+    joi@18.3.2 stream-shift@1.0.3
+WORKDIR /aws-runtime
+RUN npm install --ignore-scripts --omit=dev --no-audit --no-fund --save-exact \
+    @aws-sdk/credential-provider-node@3.972.100 @aws-crypto/client-node@5.0.2 \
+    @aws-crypto/sha256-js@5.2.0 @smithy/signature-v4@5.7.5
+
+FROM dashboard-zero-high-candidate AS dashboard-all-severity-candidate
+USER root
+COPY dashboard-aws-connector.cjs /usr/share/wazuh-dashboard/src/plugins/data_source/server/legacy/http_aws_es/connector.js
+COPY --from=dashboard-modern-packages /aws-runtime/ /usr/share/wazuh-dashboard/aws-runtime/
+RUN --mount=type=bind,from=dashboard-modern-packages,source=/patch/node_modules,target=/patches \
+    --mount=type=bind,source=dashboard-aws-compat.cjs,target=/tmp/dashboard-aws-compat.cjs \
+    set -eu; \
+    ./node/bin/node -e "require('node:assert/strict').match(require('joi').version, /^18[.]/)"; \
+    rm -r -- node_modules/stream-shift; \
+    cp -a /patches/stream-shift node_modules/stream-shift; \
+    ./node/bin/node /tmp/dashboard-aws-compat.cjs prepare-ciphertext; \
+    rm -r -- node_modules/joi node_modules/@aws-crypto/client-node; \
+    cp -a /patches/joi node_modules/joi; \
+    rm -r -- node_modules/aws-sdk node_modules/http-aws-es node_modules/@aws-crypto/kms-keyring-node; \
+    ./node/bin/node /tmp/dashboard-aws-compat.cjs; \
+    rm -- /tmp/dashboard-encryption-test
 USER wazuh-dashboard
 
 FROM node:22-alpine3.24@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS indexer-java-packages

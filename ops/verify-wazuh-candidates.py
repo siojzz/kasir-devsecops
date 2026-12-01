@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -34,7 +35,7 @@ def wait_for(description, check, timeout=120):
     raise RuntimeError(f"Timed out: {description}")
 
 
-def verify(images, audit_event=None):
+def verify(images, audit_event=None, require_archives=False):
     original = capture(["docker", "compose", "config", "--format", "json"], check=True)
     config = json.loads(original.stdout)
     if set(config["services"]) != set(images):
@@ -163,15 +164,38 @@ def verify(images, audit_event=None):
                 "alert": {"action": "allowed", "signature_id": 9900100,
                           "signature": marker, "category": "Synthetic verification", "severity": 3},
             }
-            capture(
-                base[:2] + ["-i"] + base[2:] + [images["wazuh.manager"], "-ec",
-                                               "cat >> /staging-log/eve.json"],
-                input=json.dumps(event) + "\n", check=True
-            )
-            wait_for("Synthetic Suricata event indexed through Manager and Filebeat",
+            def send_ids_event(payload):
+                capture(
+                    base[:2] + ["-i"] + base[2:] + [images["wazuh.manager"], "-ec",
+                                                   "cat >> /staging-log/eve.json"],
+                    input=json.dumps(payload) + "\n", check=True,
+                )
+
+            send_ids_event(event)
+            wait_for("Synthetic Suricata event indexed through the Manager log shipper",
                      lambda: marker in indexer_read(
                          "/wazuh-alerts-*/_search?size=25&sort=timestamp:desc"
                      ).stdout)
+            if require_archives:
+                wait_for("Synthetic Suricata event indexed in the Wazuh archives",
+                         lambda: marker in indexer_read(
+                             "/wazuh-archives-*/_search?size=25&sort=timestamp:desc"
+                         ).stdout)
+                capture(compose + ["stop", "--timeout", "10", "wazuh.indexer"], check=True)
+                recovery_marker = "Kasir staging retry " + project
+                event["alert"]["signature"] = recovery_marker
+                event["timestamp"] = datetime.now(timezone.utc).isoformat()
+                send_ids_event(event)
+                wait_for("Manager stored a new alert while the Indexer was offline",
+                         lambda: manager_run(
+                             f"grep -Fq -- {shlex.quote(recovery_marker)} /var/ossec/logs/alerts/alerts.json"
+                         ).returncode == 0)
+                capture(compose + ["start", "wazuh.indexer"], check=True)
+                for index in ("alerts", "archives"):
+                    wait_for(f"Wazuh {index} recovered after the Indexer restarted",
+                             lambda: recovery_marker in indexer_read(
+                                 f"/wazuh-{index}-*/_search?size=25&sort=timestamp:desc"
+                             ).stdout)
             if audit_event is not None:
                 audit_marker = project + "-postgres-audit"
                 audit_event = dict(audit_event, staging_marker=audit_marker, integration="kasir_audit")
@@ -199,6 +223,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image-tag", help="Use the same local candidate tag for all three Wazuh images.")
     parser.add_argument("--audit-event", type=Path, help="Projected audit JSON from the Kasir staging test.")
+    parser.add_argument("--require-archives", action="store_true",
+                        help="Verify archived events and delivery after an Indexer restart.")
     args = parser.parse_args()
     images = IMAGES
     if args.image_tag:
@@ -210,4 +236,4 @@ if __name__ == "__main__":
                 or not str(audit_event.get("audit_id", "")).isdigit()):
             parser.error("Expected a PostgreSQL ACCESS_DENIED audit row")
         audit_event = {key: audit_event[key] for key in ("audit_id", "action", "object_type", "result")}
-    verify(images, audit_event)
+    verify(images, audit_event, args.require_archives)
