@@ -42,6 +42,8 @@ Baseline setup runtime, Wazuh Indexer, dan Wazuh Dashboard menggunakan cakupan p
 
 ## Matriks penilaian
 
+Pemeriksaan staging 2 Desember 2026 memverifikasi rollback konfigurasi backend dalam **8–9 detik** sampai checkout berhasil. Satu baris audit `ACCESS_DENIED` yang ditulis Kasir ke PostgreSQL diekspor dengan empat kolom minimum dan ditemukan di Wazuh dalam **15,5–17,4 detik** dari pengiriman batch. Uji alert `KasirBackendDown` menggunakan rule dan webhook repositori di jaringan terisolasi, dengan status pending teramati dalam **1,7 detik**, firing dalam **66,3 detik**, dan diterima webhook dalam **76,1 detik** sejak simulasi probe gagal. [Skrip staging](../ops/verify-security-staging.sh) · [Skrip validasi SIEM](../ops/verify-wazuh-candidates.py) · [Skrip uji eskalasi](../ops/verify-alert-escalation.py)
+
 | ID | Bobot | Bukti setelah remediasi | Yang masih diperlukan |
 |---|---:|---|---|
 | 1.1 | 5% | PRD, arsitektur, health HTTPS lokal | Review rancangan dan demo checkout |
@@ -55,9 +57,9 @@ Baseline setup runtime, Wazuh Indexer, dan Wazuh Dashboard menggunakan cakupan p
 | 4.1 | 10% | Job gabungan gagal jika job keamanan gagal. Semua image diperiksa atas High/Critical. | Jadikan job gabungan syarat merge dan promosi. Selesaikan temuan yang memblokir. |
 | 4.2 | 10% | Uji HTTPS, RBAC, CSRF, checkout dan restore lulus. ZAP Baseline pasif 0 High, Medium, dan Low. | Reproduksi hasil pada workflow GitHub dan lengkapi cakupan endpoint yang memerlukan sesi |
 | 4.3 | 5% | Cache npm dan matriks image paralel | Kumpulkan p50/p95 dari run GitHub yang sebanding |
-| 5.1 | 10% | Filebeat tersambung, Indexer aktif membaca alert, dan satu event IDS sintetis masuk melalui stack Wazuh staging | Buktikan onboarding audit aplikasi dari PostgreSQL |
-| 5.2 | 10% | Tiga probe sehat setelah recovery. Bukti firing sebelumnya ada di Prometheus/Alertmanager. | Ukur latensi deteksi dan eskalasi pada uji yang terdokumentasi |
-| 5.3 | 5% | Playbook rollback/recovery, image lama untuk fallback lokal, dan restore pada database staging | Latihan rollback aplikasi dengan pencatatan waktu pemulihan |
+| 5.1 | 10% | IDS sintetis dan satu audit Kasir dari PostgreSQL berhasil masuk ke Indexer staging | Alur audit staging menggunakan ekspor batch. Pengiriman otomatis terus-menerus belum dipasang. |
+| 5.2 | 10% | Uji rule `KasirBackendDown` mencatat pending, firing, dan penerimaan webhook | Simpan bukti notifikasi dari kanal eskalasi resmi jika dipakai saat penilaian. |
+| 5.3 | 5% | Rollback konfigurasi backend memulihkan checkout dalam 8–9 detik. Restore database juga lulus. | Bukti rollback antarversi image masih terpisah dari latihan konfigurasi ini. |
 | 6.1 | 5% | PRD dan laporan ini tersedia | Bukti pengumpulan LMS minggu 6 |
 | 6.2 | 5% | Stack lokal sudah kembali berjalan untuk demo | Presentasi dan bukti minggu 11 |
 | 6.3 | 5% | Hasil pengukuran siap dirujuk pada paper | Paper dan bukti pengumpulan LMS minggu 14 |

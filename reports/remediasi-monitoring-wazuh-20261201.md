@@ -4,6 +4,8 @@ Lingkungan Docker Desktop lokal, 1 Desember 2026. Gate rilis tetap memblokir Hig
 
 ## Audit semua severity
 
+Pemeriksaan 2 Desember 2026 memperbarui UUID ke 11.1.1 di `reportsDashboards`, `wazuhCheckUpdates`, dan `wazuhCore`. Build menguji pembuatan UUID dari tiap plugin. Scan digest Dashboard terbaru mencatat **10 temuan** (9 Medium dan 1 Low), turun dari 13 pada kandidat sebelumnya. Dengan baseline kandidat lain, total terbaru menjadi **18 temuan mentah** dan **17 setelah penilaian OpenVEX Manager**. Syarat semua severity nol untuk push masih terbuka. [Bukti scan Dashboard 2 Desember](trivy/dashboard-uuid-20261202.json)
+
 Trivy 0.77.0 memindai 13 image aktif dan menemukan **154 temuan mentah**. Lima image aplikasi dan pendukung Kasir melaporkan 0 temuan. Seluruh temuan awal berasal dari delapan image Wazuh dan monitoring yang kemudian dibangun ulang sebagai kandidat terpisah. [Bukti semua severity pada image aktif](trivy/active-all-severities-20261201.json)
 
 | Komponen | Temuan mentah aktif | Temuan mentah kandidat |

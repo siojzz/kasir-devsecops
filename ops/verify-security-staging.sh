@@ -58,28 +58,64 @@ docker exec -i "$prefix-db" psql -v ON_ERROR_STOP=1 -U postgres -d kasir \
 printf '%s\n' "postgresql://kasir_runtime:$runtime_password@db:5432/kasir" > "$scratch/database-url"
 openssl rand -hex 32 > "$scratch/csrf-secret"
 chmod 0444 "$scratch/database-url" "$scratch/csrf-secret"
-docker run -d --rm --name "$prefix-backend" --network "$prefix" --network-alias backend \
-    -e DATABASE_URL_FILE=/run/secrets/database-url -e CSRF_SECRET_FILE=/run/secrets/csrf-secret \
+start_backend() {
+    docker run -d --rm --name "$prefix-backend" --network "$prefix" --network-alias backend \
+    -e DATABASE_URL_FILE=/run/secrets/database-url -e "CSRF_SECRET_FILE=$1" \
     --mount "type=bind,source=$scratch/database-url,target=/run/secrets/database-url,readonly" \
     --mount "type=bind,source=$scratch/csrf-secret,target=/run/secrets/csrf-secret,readonly" \
     --mount "type=bind,source=$scratch/staging.pem,target=/run/secrets/staging-ca.pem,readonly" \
     -e TRUST_PROXY=1 -e NODE_EXTRA_CA_CERTS=/run/secrets/staging-ca.pem \
     --read-only --cap-drop ALL --security-opt no-new-privileges \
     kasir-backend:staging-check >/dev/null
+}
+start_backend /run/secrets/csrf-secret
 docker run -d --rm --name "$prefix-frontend" --network "$prefix" --network-alias frontend \
     --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp \
     --mount "type=bind,source=$scratch/staging.pem,target=/etc/nginx/certs/staging.pem,readonly" \
     --mount "type=bind,source=$scratch/staging-key.pem,target=/etc/nginx/certs/staging-key.pem,readonly" \
     kasir-frontend:staging-check >/dev/null
 
-for attempt in {1..30}; do
-    if docker exec "$prefix-frontend" wget -qO- https://frontend:8443/api/health \
-        --no-check-certificate 2>/dev/null | grep -Fq '"status":"ok"'; then break; fi
-    sleep 2
-done
-docker exec "$prefix-frontend" wget -qO- https://frontend:8443/api/health \
-    --no-check-certificate | grep -F '"status":"ok"'
+frontend_healthy() {
+    docker exec "$prefix-frontend" wget -qO- https://frontend:8443/api/health \
+        --no-check-certificate 2>/dev/null | grep -Fq '"status":"ok"'
+}
+wait_for_frontend() {
+    for attempt in {1..30}; do
+        if frontend_healthy; then return; fi
+        sleep 2
+    done
+    return 1
+}
+wait_for_frontend
 docker exec -i "$prefix-backend" /nodejs/bin/node < ops/staging-auth-check.cjs
+
+# Exercise a failed configuration rollout and verify recovery on the same staging database.
+rollback_started=$SECONDS
+docker rm -f "$prefix-backend" >/dev/null
+start_backend /run/secrets/missing-csrf-secret
+for attempt in {1..10}; do
+    if ! docker inspect "$prefix-backend" >/dev/null 2>&1; then break; fi
+    sleep 1
+done
+if docker inspect "$prefix-backend" >/dev/null 2>&1 || frontend_healthy; then
+    echo 'Expected the invalid backend configuration to fail startup' >&2
+    exit 1
+fi
+start_backend /run/secrets/csrf-secret
+# Resolve the newly created backend on the disposable network.
+docker restart "$prefix-frontend" >/dev/null
+wait_for_frontend
+docker exec -i "$prefix-backend" /nodejs/bin/node < ops/staging-auth-check.cjs
+printf 'PASS staging configuration rollback and checkout in %s seconds\n' "$((SECONDS - rollback_started))"
+
+# Export the minimum fields from a real audit row written by the staging application.
+audit_event="$(docker exec "$prefix-db" psql -v ON_ERROR_STOP=1 -U postgres -d kasir -Atc \
+    "SELECT json_build_object('audit_id', id::text, 'action', action, 'object_type', object_type, 'result', result)
+     FROM audit.audit_events
+     WHERE action = 'ACCESS_DENIED' AND result = 'DENIED'
+     ORDER BY id DESC LIMIT 1")"
+test -n "$audit_event"
+printf '%s\n' "$audit_event" > "$evidence/audit-event.json"
 
 # Verify that the backup is restorable in a separate database on this disposable instance.
 docker exec "$prefix-db" psql -v ON_ERROR_STOP=1 -U postgres -d kasir -c \

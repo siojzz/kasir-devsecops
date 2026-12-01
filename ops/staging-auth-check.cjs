@@ -7,7 +7,8 @@ const origin = 'https://frontend:8443'
 
 async function checkAuth() {
   const password = randomBytes(24).toString('hex')
-  const email = 'staging-cashier@example.invalid'
+  const runId = randomBytes(8).toString('hex')
+  const email = `staging-cashier-${runId}@example.invalid`
   await pool.query(
     'INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $4)',
     ['Staging Cashier', email, await bcrypt.hash(password, 12), 'KASIR']
@@ -49,7 +50,7 @@ async function checkAuth() {
   assert.equal((await fetch(origin + '/api/admin/cashiers', { headers })).status, 403)
 
   const { rows: [category] } = await pool.query(
-    'INSERT INTO categories (name) VALUES ($1) RETURNING id', ['Demo']
+    'INSERT INTO categories (name) VALUES ($1) RETURNING id', [`Demo ${runId}`]
   )
   const { rows: [product] } = await pool.query(
     'INSERT INTO products (category_id, name, price, stock) VALUES ($1, $2, $3, $4) RETURNING id',

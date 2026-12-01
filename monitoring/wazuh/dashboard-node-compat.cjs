@@ -67,3 +67,9 @@ assert.equal(new CIDR('2001:db8::/32').contains('2001:db8::1'), true)
 for (const method of ['get', 'set', 'remove']) {
   assert.equal(typeof dashboardRequire('js-cookie')[method], 'function')
 }
+
+for (const plugin of ['reportsDashboards', 'wazuhCheckUpdates', 'wazuhCore']) {
+  const load = require('node:module').createRequire(path.resolve('plugins', plugin, 'package.json'))
+  const { v4, validate } = load('uuid')
+  assert.ok(validate(v4()), `UUID generation failed for ${plugin}`)
+}

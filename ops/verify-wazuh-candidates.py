@@ -34,7 +34,7 @@ def wait_for(description, check, timeout=120):
     raise RuntimeError(f"Timed out: {description}")
 
 
-def verify(images):
+def verify(images, audit_event=None):
     original = capture(["docker", "compose", "config", "--format", "json"], check=True)
     config = json.loads(original.stdout)
     if set(config["services"]) != set(images):
@@ -76,6 +76,32 @@ def verify(images):
         config["volumes"] = volumes
         if suricata_volume is None:
             raise RuntimeError("Suricata log volume is missing")
+        if audit_event is not None:
+            manager_mounts = config["services"]["wazuh.manager"]["volumes"]
+            manager_conf = Path(next(
+                mount["source"] for mount in manager_mounts
+                if mount["target"] == "/wazuh-config-mount/etc/ossec.conf"
+            ))
+            content, end, tail = manager_conf.read_text(encoding="utf-8").rpartition("</ossec_config>")
+            if not end:
+                raise RuntimeError("Manager configuration is missing ossec_config")
+            manager_conf.write_text(
+                content + "<localfile><log_format>json</log_format>"
+                "<location>/var/log/suricata/kasir-audit.json</location></localfile>\n" + end + tail,
+                encoding="utf-8",
+            )
+            rules = root / "kasir-audit-test.xml"
+            rules.write_text(
+                '<group name="kasir,audit,"><rule id="100391" level="5">'
+                '<decoded_as>json</decoded_as><field name="integration">^kasir_audit$</field>'
+                '<description>Audit Kasir staging</description></rule></group>\n',
+                encoding="utf-8",
+            )
+            os.chmod(rules, 0o644)
+            manager_mounts.append({
+                "type": "bind", "source": str(rules),
+                "target": "/var/ossec/etc/rules/kasir-audit-test.xml", "read_only": True,
+            })
         compose_file = root / "compose.json"
         compose_file.write_text(json.dumps(config), encoding="utf-8")
         os.chmod(compose_file, 0o600)
@@ -99,7 +125,8 @@ def verify(images):
             volume = setup.stdout.strip()
             base = ["docker", "run", "--rm", "--network", "none", "--user", "0",
                     "-v", f"{volume}:/staging-log", "--entrypoint", "/bin/sh"]
-            capture(base + [images["wazuh.manager"], "-ec", "touch /staging-log/eve.json"], check=True)
+            capture(base + [images["wazuh.manager"], "-ec",
+                            "touch /staging-log/eve.json /staging-log/kasir-audit.json"], check=True)
             started = capture(compose + ["up", "-d", "--pull", "never"])
             if started.returncode:
                 raise RuntimeError("Docker Compose could not start staging")
@@ -145,6 +172,20 @@ def verify(images):
                      lambda: marker in indexer_read(
                          "/wazuh-alerts-*/_search?size=25&sort=timestamp:desc"
                      ).stdout)
+            if audit_event is not None:
+                audit_marker = project + "-postgres-audit"
+                audit_event = dict(audit_event, staging_marker=audit_marker, integration="kasir_audit")
+                sent = time.monotonic()
+                capture(
+                    base[:2] + ["-i"] + base[2:] + [images["wazuh.manager"], "-ec",
+                                                   "cat >> /staging-log/kasir-audit.json"],
+                    input=json.dumps(audit_event) + "\n", check=True,
+                )
+                wait_for("PostgreSQL Kasir audit event indexed through Wazuh",
+                         lambda: audit_marker in indexer_read(
+                             "/wazuh-alerts-*/_search?size=25&sort=timestamp:desc"
+                         ).stdout)
+                print(f"Audit indexing observed after {time.monotonic() - sent:.1f} seconds", flush=True)
         except Exception:
             print(capture(compose + ["ps", "--all"]).stdout, flush=True)
             raise
@@ -157,8 +198,16 @@ def verify(images):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image-tag", help="Use the same local candidate tag for all three Wazuh images.")
+    parser.add_argument("--audit-event", type=Path, help="Projected audit JSON from the Kasir staging test.")
     args = parser.parse_args()
     images = IMAGES
     if args.image_tag:
         images = {service: f"kasir-wazuh-{service.split('.')[1]}:{args.image_tag}" for service in IMAGES}
-    verify(images)
+    audit_event = None
+    if args.audit_event:
+        audit_event = json.loads(args.audit_event.read_text(encoding="utf-8"))
+        if (audit_event.get("action") != "ACCESS_DENIED" or audit_event.get("result") != "DENIED"
+                or not str(audit_event.get("audit_id", "")).isdigit()):
+            parser.error("Expected a PostgreSQL ACCESS_DENIED audit row")
+        audit_event = {key: audit_event[key] for key in ("audit_id", "action", "object_type", "result")}
+    verify(images, audit_event)
