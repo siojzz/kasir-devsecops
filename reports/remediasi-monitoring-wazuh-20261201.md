@@ -41,6 +41,8 @@ Tag rilis dan dispatch membangun resep Wazuh patched dan memasukkan hasil ketiga
 
 Uji lokal pada digest Manager terpasang dan digest hasil rebuild masing-masing menghasilkan **1 High, 0 Critical pada scan mentah** dan **0 High, 0 Critical pada gate yang dinilai**. Uji negatif menolak digest scan salah, hash binary salah, graf yang memuat Packetbeat, dan advisory yang juga muncul pada binary lain. High lain tetap memblokir gate. Actionlint dan Checkov Dockerfile lulus. GitHub Actions pada commit terbaru dan promosi registry belum dijalankan. Paket yang didokumentasikan untuk Wazuh 4.14 tetap Filebeat-OSS 7.10.2. [Kompatibilitas Wazuh](https://documentation.wazuh.com/current/upgrade-guide/index.html)
 
+Cross-check Trivy 0.77.0 pada digest Manager aktif memberikan hasil yang sama. Scan mentah berisi 1 High (CVE-2025-68388), sedangkan penilaian dengan OpenVEX khusus digest tersebut berisi 0 High dan 0 Critical.
+
 ### Ringkasan hasil akhir
 
 | Kandidat Wazuh 4.14.9 | Critical mentah | High mentah | High berlaku | Gate mentah |
