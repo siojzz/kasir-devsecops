@@ -1,0 +1,28 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "urn:uuid:24db5bf8-74d5-426d-a782-1e364f25dc72",
+  "author": "Kasir DevSecOps local assessment",
+  "timestamp": "2026-12-01T12:50:38Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2025-68388",
+        "@id": "https://github.com/advisories/GHSA-fj69-23m4-ccvv"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/kasir-wazuh-manager@sha256:0f01641ff48d231faa3200e0b1e5ce02f6a4edf4e015c4d3657c0ca4321d0b3d",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/github.com/elastic/beats/v7@v7.0.0-20210112191753-aacf9ecd9c49%2Bdirty"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The advisory affects Packetbeat. The Dockerfile builds ./filebeat and checks its complete Go package import graph for the absence of Packetbeat packages before compiling the binary."
+    }
+  ]
+}

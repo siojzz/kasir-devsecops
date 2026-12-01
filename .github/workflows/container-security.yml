@@ -252,7 +252,7 @@ jobs:
           - role: dashboard
             digest: e8e2340265feb6f61711d2ba460d04d2dea875ee46de26cd1832da2a3558a341
             runtime_user: wazuh-dashboard
-            target: dashboard-without-imported-maps-candidate
+            target: dashboard-zero-high-candidate
     steps:
       - uses: actions/checkout@v6
         with:

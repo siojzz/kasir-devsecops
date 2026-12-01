@@ -26,8 +26,12 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
       -require=golang.org/x/net@v0.62.0 \
       -require=google.golang.org/grpc@v1.83.2 \
       -require=google.golang.org/genproto@v0.0.0-20260526163538-3dc84a4a5aaa \
+    && go list -deps ./filebeat > /tmp/filebeat-packages \
+    && ! grep -Eq '^github[.]com/elastic/beats(/v7)?/packetbeat(/|$)' /tmp/filebeat-packages \
     && go build -p 2 -trimpath -ldflags '-s -w' -o /out/filebeat ./filebeat
 
 FROM ${MANAGER_IMAGE} AS manager-with-patched-grpc
 COPY --from=filebeat-build /out/filebeat /usr/share/filebeat/bin/filebeat
-RUN /usr/share/filebeat/bin/filebeat version | grep -F 'filebeat version 7.10.2'
+RUN /usr/share/filebeat/bin/filebeat version | grep -F 'filebeat version 7.10.2' \
+    && /var/ossec/framework/python/bin/python3 -m pip uninstall -y pip \
+    && /var/ossec/framework/python/bin/python3 -c "from importlib.util import find_spec; assert find_spec('pip') is None; import wazuh"

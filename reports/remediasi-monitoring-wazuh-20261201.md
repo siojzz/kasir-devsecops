@@ -22,13 +22,21 @@ Saat rebuild Prometheus menggunakan checkout tanpa tag, Trivy menilai versi pseu
 
 ### Ringkasan hasil akhir
 
-| Kandidat Wazuh 4.14.9 | Critical sebelum patch terakhir | Critical akhir | High akhir | Gate High/Critical |
+| Kandidat Wazuh 4.14.9 | Critical mentah | High mentah | High berlaku | Gate mentah |
 |---|---:|---:|---:|---|
-| Manager dengan Filebeat hasil build | 6 | **0** | **2** | Gagal |
-| Dashboard tanpa peta impor | 1 | **0** | **5** | Gagal |
-| Indexer dengan Java patched | 12 | **0** | **0** | Lulus |
+| Manager dengan Filebeat hasil build | **0** | **1** | **0** | Gagal |
+| Dashboard Node.js 22 tanpa peta impor | **0** | **0** | **0** | Lulus |
+| Indexer dengan Java patched | **0** | **0** | **0** | Lulus |
 
-Trivy memindai seluruh kategori paket OS dan aplikasi pada ketiga image, dengan bukti berdasarkan ID image. Manager masih memerlukan penyelesaian temuan Filebeat dan setuptools bawaan pip. Lima High Dashboard mencakup tiga salinan `decode-uri-component`, satu `ip-address`, dan satu `js-cookie`. Perbaikan `decode-uri-component` beralih ke ESM, `ip-address` memerlukan penyesuaian API `ip-cidr`, dan versi perbaikan `js-cookie` menargetkan Node.js 20 atau lebih baru, sementara Dashboard memakai Node.js 18. Integrasi ketiga kandidat dan ingest event Wazuh belum diverifikasi. Stack demo masih memakai image vendor 4.14.9. [Scan Manager](trivy/wazuh-manager-filebeat-deps-20261201.json) · [Scan Dashboard](trivy/wazuh-dashboard-final-20261201.json) · [Scan Indexer](trivy/wazuh-indexer-java-deps-20261201.json)
+Trivy memindai paket OS dan aplikasi pada ketiga image berdasarkan ID image. Masih ada 92 Medium, 25 Low, dan 1 Unknown lintas ketiga kandidat. Integrasi penuh ketiga kandidat dan ingest event Wazuh belum diverifikasi. Stack demo masih memakai image vendor 4.14.9. [Scan mentah Manager](trivy/wazuh-manager-runtime-20261201.json) · [Scan Dashboard](trivy/wazuh-dashboard-node22-20261201.json) · [Scan Indexer](trivy/wazuh-indexer-java-deps-20261201.json)
+
+### Penyelesaian High tersisa
+
+Manager menjalankan dependensi Python yang dipasang dan divalidasi pada tahap build, lalu menghapus pip dari tahap runtime. Salinan setuptools 70.3.0 yang dibawa pip ikut terhapus. Uji startup terisolasi, konfigurasi analysisd, konfigurasi Filebeat, dan koneksi TLS baca-saja ke Indexer lulus. Instalasi dependensi integrasi Python perlu dilakukan saat build image.
+
+Trivy mentah masih melaporkan CVE-2025-68388 pada modul `github.com/elastic/beats/v7`. Advisory Elastic menetapkan Packetbeat sebagai komponen terdampak. Dockerfile membangun `./filebeat` dan memakai `go list -deps` untuk menggagalkan build jika ada paket Packetbeat pada graf kompilasi. Scan VEX pada digest Manager menunjukkan 0 High dan 0 Critical serta tetap menampilkan CVE itu sebagai `not_affected` melalui `--show-suppressed`. Pengujian pada digest Manager sebelumnya membuktikan VEX tidak berlaku pada image lain. CI dan gate rilis masih memakai scan mentah. [Advisory Packetbeat](https://github.com/advisories/GHSA-fj69-23m4-ccvv) · [Bukti OpenVEX terikat digest](trivy/wazuh-manager-runtime-20261201.openvex.json)
+
+Dashboard memakai Node.js 22 dengan `decode-uri-component` 0.5.1, `ip-address` 10.3.1, dan `js-cookie` 3.0.7. Build mengompilasi implementasi decoder yang diperbarui ke CommonJS bagi tiga pemanggil lama. Penyesuaian `ip-cidr` mempertahankan konversi angka dan menangani alamat tidak valid seperti sebelumnya. Uji fungsi paket dan setup 50 plugin inti lulus. Kandidat memakai profil tanpa impor peta. Bundle browser dan login Dashboard belum diuji end-to-end.
 
 ### Temuan sebelumnya
 

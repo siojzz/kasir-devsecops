@@ -1,3 +1,4 @@
 **
 !manager-security-requirements.txt
 !indexer-java-lock.txt
+!dashboard-node-compat.cjs
