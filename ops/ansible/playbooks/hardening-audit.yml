@@ -154,9 +154,9 @@
     - name: Verify PostgreSQL runs without effective capabilities
       ansible.builtin.assert:
         that:
-          - postgres_process_status.stdout is search('(?m)^Uid:\\s+999\\s+999\\s+999\\s+999\\s*$')
+          - postgres_process_status.stdout is search('(?m)^Uid:\\s+70\\s+70\\s+70\\s+70\\s*$')
           - postgres_process_status.stdout is search('(?m)^CapEff:\\s+0000000000000000\\s*$')
-        success_msg: "PASS: PostgreSQL runs as UID 999 with zero effective capabilities."
+        success_msg: "PASS: PostgreSQL runs as UID 70 with zero effective capabilities."
         fail_msg: "FAIL: PostgreSQL process privileges do not match the expected configuration."
 
     - name: Report frontend network exposure for review

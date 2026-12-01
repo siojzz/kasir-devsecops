@@ -1,0 +1,17 @@
+FROM postgres:18.7-alpine3.24
+
+# Update vulnerable OS package
+RUN set -eux; \
+    apk upgrade --no-cache libxml2; \
+    apk add --no-cache su-exec; \
+    sed -i 's/exec gosu postgres /exec su-exec postgres /' /usr/local/bin/docker-entrypoint.sh; \
+    grep -q 'exec su-exec postgres' /usr/local/bin/docker-entrypoint.sh; \
+    su-exec nobody true; \
+    rm /usr/local/bin/gosu
+
+# Run PostgreSQL as non-root
+USER postgres
+
+# Check PostgreSQL readiness
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
+  CMD pg_isready -U "${POSTGRES_USER:-postgres}" || exit 1
