@@ -1,0 +1,82 @@
+name: Container Security - Trivy and Checkov
+
+on:
+  push:
+    branches:
+      - feature/rey-siem-wazuh
+
+permissions:
+  contents: read
+
+jobs:
+  trivy:
+    name: Trivy - ${{ matrix.service }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: backend
+            dockerfile: backend/Dockerfile
+          - service: frontend
+            dockerfile: frontend/Dockerfile
+          - service: database
+            dockerfile: ops/docker/Dockerfile.postgres-hardened
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build Docker image
+        run: |
+          docker build -f "${{ matrix.dockerfile }}" \
+            -t "kasir-${{ matrix.service }}:ci" .
+
+      - name: Trivy vulnerability report
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v trivy-cache:/root/.cache/trivy \
+            aquasec/trivy:0.76.2 image \
+            --scanners vuln \
+            --severity HIGH,CRITICAL \
+            --exit-code 0 \
+            "kasir-${{ matrix.service }}:ci"
+
+      - name: Critical vulnerability gate
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v trivy-cache:/root/.cache/trivy \
+            aquasec/trivy:0.76.2 image \
+            --scanners vuln \
+            --severity CRITICAL \
+            --exit-code 1 \
+            "kasir-${{ matrix.service }}:ci"
+
+  checkov:
+    name: Checkov Static Analysis
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Scan Dockerfiles
+        run: |
+          docker run --rm \
+            -v "$PWD:/project:ro" \
+            bridgecrew/checkov:latest \
+            --directory /project \
+            --framework dockerfile --compact --quiet
+
+      - name: Scan Ansible Playbooks
+        run: |
+          docker run --rm \
+            -v "$PWD/ops/ansible:/project:ro" \
+            bridgecrew/checkov:latest \
+            --directory /project \
+            --framework ansible --compact --quiet
