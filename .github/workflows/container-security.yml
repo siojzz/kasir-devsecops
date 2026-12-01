@@ -228,6 +228,59 @@ jobs:
             trivy-high-critical.json
           retention-days: 14
 
+  wazuh_os_candidate:
+    name: Wazuh 4.14.9 patch assessment (${{ matrix.role }})
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: manager
+            digest: dbb337727a6b6b17e24b1ccfe4c6e95fd983286ba0ccbf29d568144aa9527c6b
+            runtime_user: root
+            target: manager-python-patched
+          - role: indexer
+            digest: 615465315b560d974100ea55bbe67efa72afc6490ef563d4d1bef127df0e98f6
+            runtime_user: wazuh-indexer
+            target: os-candidate
+          - role: dashboard
+            digest: e8e2340265feb6f61711d2ba460d04d2dea875ee46de26cd1832da2a3558a341
+            runtime_user: wazuh-dashboard
+            target: dashboard-node-patched
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Build and scan the patched image
+        env:
+          ROLE: ${{ matrix.role }}
+          DIGEST: ${{ matrix.digest }}
+          RUNTIME_USER: ${{ matrix.runtime_user }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          image="kasir-wazuh-$ROLE:os-assessment"
+          docker build --pull --target "$TARGET" -f monitoring/wazuh/Dockerfile.os-candidate \
+            --build-arg "WAZUH_IMAGE=wazuh/wazuh-$ROLE:4.14.9@sha256:$DIGEST" \
+            --build-arg "RUNTIME_USER=$RUNTIME_USER" -t "$image" monitoring/wazuh
+          id="$(docker image inspect --format '{{.Id}}' "$image")"
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.76.2 image --image-src docker --scanners vuln \
+            --timeout 12m --format json "$id" > trivy.json
+          node ops/report-trivy-release.cjs trivy.json "$id"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
+        with:
+          name: trivy-wazuh-4.14.9-patched-${{ matrix.role }}
+          path: |
+            trivy.json
+            trivy-high-critical.json
+          retention-days: 14
+
   checkov:
     name: IaC static analysis
     runs-on: ubuntu-latest

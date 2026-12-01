@@ -1,0 +1,58 @@
+[
+    {
+        "service":  "manager",
+        "scope":  "OS and libraries",
+        "imageId":  "sha256:60eddce445837d88dfbcde1c535664df5fecf3d935631a697f589c8c4e454776",
+        "targets":  [
+                        {
+                            "location":  "sha256:60eddce445837d88dfbcde1c535664df5fecf3d935631a697f589c8c4e454776 (amazon 2023.12.20260930 (Amazon Linux))",
+                            "type":  "amazon",
+                            "total":  0,
+                            "high":  0,
+                            "critical":  0
+                        },
+                        {
+                            "location":  "Python",
+                            "type":  "python-pkg",
+                            "total":  7,
+                            "high":  1,
+                            "critical":  0
+                        },
+                        {
+                            "location":  "usr/share/filebeat/bin/filebeat",
+                            "type":  "gobinary",
+                            "total":  246,
+                            "high":  113,
+                            "critical":  6
+                        }
+                    ]
+    },
+    {
+        "service":  "indexer",
+        "scope":  "OS packages",
+        "imageId":  "sha256:96ea62f6b910134bce9e34e74e4b7431bbcb42982e2466b1bf84bf21888f4103",
+        "targets":  [
+                        {
+                            "location":  "sha256:96ea62f6b910134bce9e34e74e4b7431bbcb42982e2466b1bf84bf21888f4103 (amazon 2023.12.20260930 (Amazon Linux))",
+                            "type":  "amazon",
+                            "total":  0,
+                            "high":  0,
+                            "critical":  0
+                        }
+                    ]
+    },
+    {
+        "service":  "dashboard",
+        "scope":  "OS packages",
+        "imageId":  "sha256:b87024c3647ca82279ab00486dd95659e9f12e48806cb719dfca3a6cab4c84e5",
+        "targets":  [
+                        {
+                            "location":  "sha256:b87024c3647ca82279ab00486dd95659e9f12e48806cb719dfca3a6cab4c84e5 (amazon 2023.12.20260930 (Amazon Linux))",
+                            "type":  "amazon",
+                            "total":  0,
+                            "high":  0,
+                            "critical":  0
+                        }
+                    ]
+    }
+]

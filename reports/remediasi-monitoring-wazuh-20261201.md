@@ -64,10 +64,24 @@ Empat temuan Critical Python pada Manager aktif berasal dari `anyio` (CVE-2026-6
 
 RPM pada kandidat sudah versi `filebeat-7.10.2-2`, sama dengan paket yang dicantumkan Wazuh. Dokumentasi kompatibilitas menetapkan Filebeat-OSS 7.10.2 dan versi patch yang sama untuk seluruh komponen sentral. Penggantian binary atau upgrade stack memerlukan uji kompatibilitas sampai ke pipeline ingest dan pencarian event. [Daftar paket Wazuh](https://documentation.wazuh.com/current/installation-guide/packages-list.html) · [Panduan kompatibilitas Wazuh](https://documentation.wazuh.com/current/upgrade-guide/index.html)
 
+### Patch kandidat yang mempertahankan Wazuh 4.14.9
+
+Saya membangun ketiga kandidat dari digest image Wazuh 4.14.9 dan menerapkan paket Amazon Linux `2023.12.20261120`. Resep mengecualikan RPM Wazuh dan Filebeat dari upgrade. Kandidat Manager juga memakai patch Python terpin yang sama dengan kandidat 4.14.11. [Resep Dockerfile](../monitoring/wazuh/Dockerfile.os-candidate) · [Pengelolaan versi Amazon Linux 2023](https://docs.aws.amazon.com/linux/al2023/ug/deterministic-upgrades.html)
+
+| Kandidat | Hasil scan dan verifikasi |
+|---|---|
+| Manager OS dan Python | **210 → 114 High**, **10 → 6 Critical** pada scan penuh. Target OS 0 temuan. Startup terisolasi, pemeriksaan konfigurasi analysisd, dan `pip check` lulus. Filebeat tetap versi 7.10.2 dan masih membawa 6 Critical. |
+| Indexer OS | **70 → 0 High OS**, 0 Critical OS. Bundled Java berjalan. Scan penuh Java belum selesai pada batas waktu lokal, sehingga cakupan terverifikasi terbatas pada OS. |
+| Dashboard OS dan Node.js | **70 → 0 High OS**. Scan penuh awal kandidat OS menemukan 61 High dan 5 Critical pada library Node.js. Setelah upgrade `handlebars` ke 4.7.10, `proxy-addr` ke 2.0.8, dan `tar` ke 7.5.19, hasil penuh turun menjadi **60 High dan 1 Critical**. Import dan uji fungsi dasar paket lulus pada Node bawaan Dashboard. |
+
+Critical Dashboard tersisa adalah CVE-2026-85061 di `plugins/customImportMapDashboards/node_modules/maplibre-gl/package.json`. Versi terpasang 2.4.0 dan versi perbaikan dilaporkan mulai 6.4.1. Kenaikan versi mayor ini memerlukan rebuild dan pengujian plugin. Kandidat masih tertahan oleh gate rilis. Stack aktif telah diperiksa dan koneksi Filebeat ke Indexer lulus. [Bukti OS dan Manager](trivy/wazuh-os-patch-20261201.json) · [Dashboard sebelum patch paket Node](trivy/wazuh-dashboard-patched-full-20261201.json) · [Dashboard sesudah patch paket Node](trivy/wazuh-dashboard-os-node-patched-20261201.json)
+
 ### Otomatisasi
 
 Tag rilis dan dispatch manual memindai image vendor yang ditetapkan untuk deployment. [Program laporan Trivy](../ops/report-trivy-release.cjs) memverifikasi ID image, mengelompokkan hasil di GitHub Job Summary, dan menghasilkan satu rekaman per CVE dengan target, path, versi terpasang, dan versi perbaikan jika tersedia. Gate menolak setiap High atau Critical dan menyimpan artefak scan ketika job gagal.
 
 Dispatch manual juga menjalankan assessment kandidat Manager secara terpisah. Job itu membangun resep patch, menguji startup tanpa jaringan atau volume deployment, lalu menjalankan scan dan gate yang sama untuk kandidat. Assessment tidak menerapkan image ke stack demo. Gate rilis tetap memakai hasil pemindaian image deployment.
+
+Matriks assessment 4.14.9 menambahkan build Manager, Indexer, dan Dashboard sesuai target patch masing-masing, lalu menjalankan pemindaian penuh dan gate High/Critical per digest image. Workflow lulus Actionlint lokal.
 
 Verifikasi lokal membuktikan bahwa reporter menerima Prometheus patched dengan 0 High/Critical, menolak kandidat Wazuh dengan 114 High dan 6 Critical, dan menolak ID image yang tidak cocok serta scan tanpa target. Workflow lulus Actionlint dan belum dieksekusi di GitHub untuk perubahan ini.
