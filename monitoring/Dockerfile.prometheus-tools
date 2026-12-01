@@ -1,0 +1,48 @@
+#checkov:skip=CKV_DOCKER_7:The runtime FROM is selected by ARG; the build requires a SHA-256 digest for every value.
+ARG RUNTIME_IMAGE=prom/blackbox-exporter:v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13
+FROM golang:1.27.3-alpine@sha256:fa3d596898d9f126af7c01d14ee7597bab3f39cccf392ef36b69fe77cd681f18 AS build
+
+ARG SOURCE_REPO
+ARG SOURCE_COMMIT
+ARG SERVICE
+ARG VERSION
+ARG SECONDARY
+ARG UI_SHA256
+ARG UI_DIR
+ARG BUILD_TAGS
+ARG RUNTIME_IMAGE
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOMAXPROCS=2
+WORKDIR /src
+
+RUN printf '%s\n' "$RUNTIME_IMAGE" | grep -Eq '@sha256:[0-9a-f]{64}$' \
+    && apk add --no-cache git \
+    && git init . \
+    && git fetch --depth=1 "https://github.com/prometheus/${SOURCE_REPO}.git" "$SOURCE_COMMIT" \
+    && git checkout --detach FETCH_HEAD \
+    && test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+
+# Reuse version-matched upstream UI assets for the server applications.
+RUN if [ -n "$UI_SHA256" ]; then \
+       wget -qO /tmp/ui.tar.gz "https://github.com/prometheus/$SOURCE_REPO/releases/download/v$VERSION/$SOURCE_REPO-web-ui-$VERSION.tar.gz" \
+       && echo "$UI_SHA256  /tmp/ui.tar.gz" | sha256sum -c - \
+       && tar -xzf /tmp/ui.tar.gz -C "$UI_DIR" \
+       && rm /tmp/ui.tar.gz; \
+    fi
+
+# The vendor binaries embed the vulnerable Go dependency.
+RUN go get golang.org/x/net@v0.62.0 \
+    && mkdir -p /out \
+    && flags="-s -w -X github.com/prometheus/common/version.Version=$VERSION -X github.com/prometheus/common/version.Revision=$SOURCE_COMMIT" \
+    && if [ -n "$SECONDARY" ]; then \
+       go build -p 2 -trimpath -tags "$BUILD_TAGS" -ldflags "$flags" -o /out/ "./cmd/$SERVICE" "./cmd/$SECONDARY"; \
+    else \
+       go build -p 2 -trimpath -ldflags "$flags" -o "/out/$SERVICE" .; \
+    fi
+
+FROM ${RUNTIME_IMAGE}
+ARG METRICS_PORT
+ENV METRICS_PORT=${METRICS_PORT}
+COPY --from=build /out/ /bin/
+USER nobody
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD wget -qO /dev/null "http://127.0.0.1:${METRICS_PORT}/metrics" || exit 1

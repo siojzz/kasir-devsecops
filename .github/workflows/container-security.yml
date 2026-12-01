@@ -126,13 +126,17 @@ jobs:
           - service: prometheus
             upstream: prom/prometheus:v3.16.0
           - service: grafana
-            upstream: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
+            image: kasir-grafana:patched
+            compose_service: grafana
           - service: alertmanager
-            upstream: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+            image: kasir-alertmanager:patched
+            compose_service: alertmanager
           - service: blackbox
-            upstream: prom/blackbox-exporter:v0.29.1
+            image: kasir-blackbox-exporter:patched
+            compose_service: blackbox-exporter
           - service: pushgateway
-            upstream: prom/pushgateway:v1.11.4@sha256:91a56b89b97dd8a5e1e4fa8b5bbbd86dd57a87a2a3cee3a3ce3368b40ef158ef
+            image: kasir-pushgateway:patched
+            compose_service: pushgateway
           - service: wazuh-manager
             upstream: wazuh/wazuh-manager:4.14.9
           - service: wazuh-indexer
@@ -140,12 +144,25 @@ jobs:
           - service: wazuh-dashboard
             upstream: wazuh/wazuh-dashboard:4.14.9
     steps:
+      - uses: actions/checkout@v6
+        if: matrix.compose_service != ''
+        with:
+          persist-credentials: false
       - name: Scan vendor image for release
         env:
           UPSTREAM: ${{ matrix.upstream }}
+          IMAGE: ${{ matrix.image }}
+          COMPOSE_SERVICE: ${{ matrix.compose_service }}
+          GRAFANA_ADMIN_USER: ci
+          GRAFANA_ADMIN_PASSWORD: ci-build-placeholder
         run: |
-          docker pull "$UPSTREAM"
-          id="$(docker image inspect --format '{{.Id}}' "$UPSTREAM")"
+          if [[ -n "$COMPOSE_SERVICE" ]]; then
+            docker compose -f monitoring/compose.yaml build --pull "$COMPOSE_SERVICE"
+          else
+            docker pull "$UPSTREAM"
+            IMAGE="$UPSTREAM"
+          fi
+          id="$(docker image inspect --format '{{.Id}}' "$IMAGE")"
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             aquasec/trivy:0.76.2 image --image-src docker --scanners vuln \
             --timeout 12m --format json "$id" > trivy.json

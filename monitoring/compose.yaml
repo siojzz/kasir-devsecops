@@ -28,7 +28,10 @@ services:
 
   # GRAFANA - MONITORING DASHBOARD
   grafana:
-    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
+    image: kasir-grafana:patched
+    build:
+      context: .
+      dockerfile: Dockerfile.grafana
     container_name: kasir-grafana
     restart: unless-stopped
     ports:
@@ -49,7 +52,17 @@ services:
 
   # PUSHGATEWAY - DOCKER METRICS RECEIVER
   pushgateway:
-    image: prom/pushgateway:v1.11.4@sha256:91a56b89b97dd8a5e1e4fa8b5bbbd86dd57a87a2a3cee3a3ce3368b40ef158ef
+    image: kasir-pushgateway:patched
+    build:
+      context: .
+      dockerfile: Dockerfile.prometheus-tools
+      args:
+        SOURCE_REPO: pushgateway
+        SOURCE_COMMIT: 3e29338978f3046ba1a602d6cca520121ab91112
+        SERVICE: pushgateway
+        VERSION: 1.11.4
+        RUNTIME_IMAGE: prom/pushgateway:v1.11.4@sha256:91a56b89b97dd8a5e1e4fa8b5bbbd86dd57a87a2a3cee3a3ce3368b40ef158ef
+        METRICS_PORT: "9091"
     container_name: kasir-pushgateway
     restart: unless-stopped
     ports:
@@ -59,7 +72,17 @@ services:
 
   # BLACKBOX EXPORTER - HTTP AND TCP HEALTH CHECK
   blackbox-exporter:
-    image: prom/blackbox-exporter:v0.29.1
+    image: kasir-blackbox-exporter:patched
+    build:
+      context: .
+      dockerfile: Dockerfile.prometheus-tools
+      args:
+        SOURCE_REPO: blackbox_exporter
+        SOURCE_COMMIT: ad91668339ca265f460c23fc422a27ba6d788db9
+        SERVICE: blackbox_exporter
+        VERSION: 0.29.1
+        RUNTIME_IMAGE: prom/blackbox-exporter:v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13
+        METRICS_PORT: "9115"
     container_name: kasir-blackbox-exporter
     restart: unless-stopped
     command:
@@ -116,7 +139,21 @@ services:
 
   # ALERTMANAGER - ALERT ROUTING
   alertmanager:
-    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    image: kasir-alertmanager:patched
+    build:
+      context: .
+      dockerfile: Dockerfile.prometheus-tools
+      args:
+        SOURCE_REPO: alertmanager
+        SOURCE_COMMIT: cc2a702d3833dcdb115465827b2820cdef8a0a38
+        SERVICE: alertmanager
+        SECONDARY: amtool
+        VERSION: 0.35.1
+        RUNTIME_IMAGE: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+        UI_SHA256: c1d5fc13bcfe8acac52993ce77378f60507c04a933182feb99524f948d6b1dd4
+        UI_DIR: ui/app
+        BUILD_TAGS: ""
+        METRICS_PORT: "9093"
     container_name: kasir-alertmanager
     restart: unless-stopped
     command:
