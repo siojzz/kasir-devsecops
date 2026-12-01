@@ -105,11 +105,7 @@ jobs:
             --timeout 12m --format json "$id" > trivy.json
           jq -e --arg id "$id" '.Metadata.ImageID == $id and (.Results | length > 0)' trivy.json >/dev/null
           jq -r '[.Results[] | .Vulnerabilities[]?] | group_by(.Severity)[] | "\(.[0].Severity): \(length)"' trivy.json
-          if [[ "$SERVICE" == backend ]]; then
-            jq -e '[.Results[] | .Vulnerabilities[]?] | length == 0' trivy.json
-          else
-            jq -e '[.Results[] | .Vulnerabilities[]? | select(.Severity == "HIGH" or .Severity == "CRITICAL")] | length == 0' trivy.json
-          fi
+          jq -e '[.Results[] | .Vulnerabilities[]?] | length == 0' trivy.json
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
         with:
@@ -160,7 +156,7 @@ jobs:
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
             --timeout 12m --format json "$id" > trivy.json
-          node ops/report-trivy-release.cjs trivy.json "$id"
+          node ops/report-trivy-release.cjs --require-zero trivy.json "$id"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
         with:
@@ -278,10 +274,10 @@ jobs:
             -v wazuh-release-trivy-cache:/root/.cache/trivy \
             "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
             --timeout 12m --format json "$id" > trivy.json
-          if node ops/report-trivy-release.cjs trivy.json "$id"; then
+          if node ops/report-trivy-release.cjs --require-zero trivy.json "$id"; then
             exit 0
           fi
-          if [[ "$ROLE" != manager ]]; then
+          if [[ "$ROLE" != manager ]] || ! jq -e 'any(.Results[] | .Vulnerabilities[]?; .VulnerabilityID == "CVE-2025-68388")' trivy.json >/dev/null; then
             exit 1
           fi
           docker build -f monitoring/wazuh/Dockerfile.filebeat-candidate \
@@ -296,6 +292,7 @@ jobs:
             "$TRIVY_IMAGE" image --image-src docker --scanners vuln --timeout 12m --skip-db-update \
             --vex /filebeat.openvex.json --show-suppressed --format json "$id" > trivy-assessed.json
           node ops/report-trivy-release.cjs trivy-assessed.json "$id" trivy-assessed-high-critical.json
+          exit 1
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
         with:

@@ -1,0 +1,36 @@
+{
+  "scanner": "Trivy 0.77.0",
+  "image": "kasir-wazuh-dashboard:full-scan-candidate",
+  "imageId": "sha256:abf249265f7720ea382613c8bc3a1f4f374158e89df08fbe62218cc481e889a8",
+  "targets": 2,
+  "total": 3,
+  "findings": [
+    {
+      "target": "Node.js",
+      "id": "GHSA-j965-2qgj-vjmq",
+      "severity": "LOW",
+      "package": "aws-sdk",
+      "path": "usr/share/wazuh-dashboard/node_modules/aws-sdk/package.json",
+      "installed": "2.1271.0",
+      "fixed": null
+    },
+    {
+      "target": "Node.js",
+      "id": "CVE-2026-48038",
+      "severity": "MEDIUM",
+      "package": "joi",
+      "path": "usr/share/wazuh-dashboard/node_modules/joi/package.json",
+      "installed": "14.3.1",
+      "fixed": "18.2.1, 17.13.4"
+    },
+    {
+      "target": "Node.js",
+      "id": "CVE-2026-90771",
+      "severity": "MEDIUM",
+      "package": "joi",
+      "path": "usr/share/wazuh-dashboard/node_modules/joi/package.json",
+      "installed": "14.3.1",
+      "fixed": "17.13.8, 18.2.9"
+    }
+  ]
+}

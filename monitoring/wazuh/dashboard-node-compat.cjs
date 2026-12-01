@@ -2,7 +2,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 
-if (process.argv[2] === 'prepare-decoder') {
+if (process.argv[2] === 'prepare-packages') {
   const directory = path.resolve('node_modules/decode-uri-component')
   require('esbuild').buildSync({
     entryPoints: [path.join(directory, 'index.js')],
@@ -17,6 +17,21 @@ if (process.argv[2] === 'prepare-decoder') {
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
   manifest.exports = { require: './require.cjs', ...manifest.exports }
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n')
+
+  const legacyUuid = path.resolve('uuid-legacy')
+  fs.cpSync(path.resolve('node_modules/uuid'), legacyUuid, { recursive: true })
+  const uuidManifestPath = path.join(legacyUuid, 'package.json')
+  const uuidManifest = JSON.parse(fs.readFileSync(uuidManifestPath, 'utf8'))
+  const entry = uuidManifest.exports['.'].node.require
+  fs.writeFileSync(path.join(legacyUuid, 'legacy.cjs'), `const uuid = require(${JSON.stringify(entry)})
+module.exports = Object.assign(uuid.v4, uuid)
+`)
+  uuidManifest.exports['.'].node.require = './legacy.cjs'
+  for (const version of ['v1', 'v4']) {
+    fs.writeFileSync(path.join(legacyUuid, `${version}.cjs`), `module.exports = require('./legacy.cjs').${version}\n`)
+    uuidManifest.exports[`./${version}`] = `./${version}.cjs`
+  }
+  fs.writeFileSync(uuidManifestPath, JSON.stringify(uuidManifest, null, 2) + '\n')
   return
 }
 
@@ -68,8 +83,35 @@ for (const method of ['get', 'set', 'remove']) {
   assert.equal(typeof dashboardRequire('js-cookie')[method], 'function')
 }
 
-for (const plugin of ['reportsDashboards', 'wazuhCheckUpdates', 'wazuhCore']) {
-  const load = require('node:module').createRequire(path.resolve('plugins', plugin, 'package.json'))
+for (const directory of [
+  '.', 'node_modules/@elastic/charts', 'node_modules/@elastic/eui',
+  'node_modules/aws-sdk', 'node_modules/node-jose',
+  'plugins/reportsDashboards', 'plugins/wazuhCheckUpdates', 'plugins/wazuhCore',
+]) {
+  const load = require('node:module').createRequire(path.resolve(directory, 'package.json'))
   const { v4, validate } = load('uuid')
-  assert.ok(validate(v4()), `UUID generation failed for ${plugin}`)
+  assert.ok(validate(v4()), `UUID generation failed for ${directory}`)
+}
+for (const directory of ['.', 'node_modules/@elastic/charts']) {
+  const load = require('node:module').createRequire(path.resolve(directory, 'package.json'))
+  const uuid = load('uuid')
+  assert.ok(uuid.validate(uuid()))
+  assert.ok(uuid.validate(load('uuid/v4')()))
+}
+
+for (const [file, input] of [
+  ['plugins/reportsDashboards/server/routes/utils/dataReportHelpers.js', 'dataset[0]'],
+  ['plugins/wazuh/server/controllers/wazuh-api.js', 'itemsArray'],
+]) {
+  const original = fs.readFileSync(file, 'utf8')
+  const previous = `_json2Csv.default.json2csvAsync(${input}, options)`
+  assert.ok(original.includes(previous), `Expected CSV export call is absent from ${file}`)
+  const updated = `Promise.resolve().then(() => _json2Csv.default.json2csv(${input}, options))`
+  fs.writeFileSync(file, original.replace(previous, updated))
+  const load = require('node:module').createRequire(path.resolve(file))
+  const csv = load('json-2-csv').json2csv([{ user: { name: 'Ayu' }, status: 'ok' }], {
+    delimiter: { field: ';', eol: '\n' },
+    keys: [{ field: 'user.name', title: 'Nama' }, { field: 'status', title: 'Status' }],
+  })
+  assert.equal(csv, 'Nama;Status\nAyu;ok')
 }

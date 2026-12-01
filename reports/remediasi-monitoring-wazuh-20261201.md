@@ -1,8 +1,27 @@
 # Remediasi image monitoring dan Wazuh
 
-Lingkungan Docker Desktop lokal, 1 Desember 2026. Gate rilis tetap memblokir High dan Critical. Hasil kandidat dibedakan dari image yang dipasang.
+Lingkungan Docker Desktop lokal, 1–2 Desember 2026.
 
-## Audit semua severity
+## Status gate rilis 2 Desember 2026
+
+Pembaruan UUID 11.1.1 dan json-2-csv 5.5.11 menutup tujuh temuan Dashboard. Build menguji UUID versi 4 dari pemanggil lama dan baru serta ekspor CSV dengan kolom bersarang. Digest akhir lulus autentikasi TLS Dashboard dan Indexer serta uji pengindeksan event Suricata. Event audit PostgreSQL Kasir terindeks dalam 8,2 detik. [Scan digest Dashboard yang diuji di staging](trivy/dashboard-compat-20261202.json)
+
+| Kandidat dengan temuan | Critical | High | Medium | Low | Unknown | Total |
+|---|---:|---:|---:|---:|---:|---:|
+| Wazuh Manager | 0 | 1 | 5 | 0 | 0 | 6 |
+| Wazuh Dashboard | 0 | 0 | 2 | 1 | 0 | 3 |
+| Grafana | 0 | 0 | 1 | 0 | 1 | 2 |
+| **Total** | **0** | **1** | **8** | **1** | **1** | **11** |
+
+Sepuluh image lainnya memiliki hasil 0 pada pemindaian sebelumnya. Ringkasan memakai hasil scan berdasarkan digest tiap kandidat dan hasil scan sebelumnya untuk lima image Kasir. [Scan kandidat monitoring](trivy/candidates-all-severities-20261201.json) · [Scan image Kasir](trivy/active-all-severities-20261201.json)
+
+- **Wazuh Manager.** Keenam temuan ada di binary Filebeat `/usr/share/filebeat/bin/filebeat`. CVE-2025-68388 tercatat pada scan mentah Beats dan telah dinilai sebagai `not_affected` lewat bukti graf kompilasi khusus digest karena paket Packetbeat absen. Wazuh mendokumentasikan kompatibilitas dengan Filebeat-OSS 7.10.2. Penggantian Filebeat perlu uji ulang pengiriman event, pemulihan antrean, dan TLS ke Indexer. [Advisory Packetbeat](https://github.com/advisories/GHSA-fj69-23m4-ccvv) · [Kompatibilitas Wazuh](https://documentation.wazuh.com/current/upgrade-guide/index.html)
+- **Wazuh Dashboard.** `node_modules/joi/package.json` masih berisi dua Medium. Kandidat Joi 17.13.9 menurunkan hasil scan Dashboard menjadi satu Low, lalu gagal startup karena ekstensi `@osd/config-schema` masih memakai API Joi 14. Perubahan Joi ditarik. Low berasal dari `node_modules/aws-sdk/package.json`. SDK v2 sudah berakhir dukungannya dan penggantian perlu mempertahankan autentikasi AWS SigV4 pada konektor OpenSearch lama. [Advisory AWS](https://github.com/aws/aws-sdk-js/security/advisories/GHSA-j965-2qgj-vjmq)
+- **Grafana.** Binary server masih memuat `golang.org/x/crypto` 0.58.0 (GO-2026-5932). Plugin datasource Prometheus bawaan memakai Go 1.27.3 (CVE-2026-97054). Unduhan resmi plugin 13.3.0 lulus verifikasi SHA-256, tetapi binary paket AMD64 masih memuat Go 1.27.3. Perbaikan memerlukan rilis vendor dengan toolchain yang ditambal atau build dan distribusi plugin yang tetap mematuhi verifikasi tanda tangan. [Rilis Grafana](https://grafana.com/grafana/download/13.3.2?edition=oss&platform=linux) · [Katalog plugin Prometheus](https://grafana.com/api/plugins/prometheus/versions/13.3.0)
+
+Gate rilis GitHub Actions kini mensyaratkan nol temuan mentah di semua severity. Laporan OpenVEX Manager tetap disimpan sebagai bukti penilaian. Raw scan yang berisi temuan tetap menggagalkan rilis. Hasil lokal belum memenuhi syarat push. [Workflow](../.github/workflows/container-security.yml)
+
+## Riwayat audit semua severity
 
 Pemeriksaan 2 Desember 2026 memperbarui UUID ke 11.1.1 di `reportsDashboards`, `wazuhCheckUpdates`, dan `wazuhCore`. Build menguji pembuatan UUID dari tiap plugin. Scan digest Dashboard terbaru mencatat **10 temuan** (9 Medium dan 1 Low), turun dari 13 pada kandidat sebelumnya. Dengan baseline kandidat lain, total terbaru menjadi **18 temuan mentah** dan **17 setelah penilaian OpenVEX Manager**. Syarat semua severity nol untuk push masih terbuka. [Bukti scan Dashboard 2 Desember](trivy/dashboard-uuid-20261202.json)
 

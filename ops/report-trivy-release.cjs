@@ -1,9 +1,12 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 
-const [reportPath, expectedImageId, outputPath = 'trivy-high-critical.json'] = process.argv.slice(2)
+const args = process.argv.slice(2)
+const requireZero = args[0] === '--require-zero'
+if (requireZero) args.shift()
+const [reportPath, expectedImageId, outputPath = 'trivy-high-critical.json'] = args
 assert.ok(reportPath && /^sha256:[a-f0-9]{64}$/.test(expectedImageId),
-  'Usage: node ops/report-trivy-release.cjs trivy.json sha256:<image-id> [findings.json]')
+  'Usage: node ops/report-trivy-release.cjs [--require-zero] trivy.json sha256:<image-id> [findings.json]')
 
 const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'))
 assert.equal(report.Metadata?.ImageID, expectedImageId, 'Trivy scanned a different image')
@@ -35,6 +38,7 @@ findings.sort((a, b) => a.severity.localeCompare(b.severity) ||
   a.target.localeCompare(b.target) || a.package.localeCompare(b.package) || a.id.localeCompare(b.id))
 const high = findings.filter(({ severity }) => severity === 'HIGH').length
 const critical = findings.length - high
+const total = Object.values(bySeverity).reduce((sum, count) => sum + count, 0)
 fs.writeFileSync(outputPath, JSON.stringify({ imageId: expectedImageId, high, critical, bySeverity, findings }, null, 2) + '\n')
 
 const safeCell = (value) => String(value ?? '').replace(/[\r\n]/g, ' ')
@@ -68,4 +72,4 @@ if (findings.length) {
 const summary = lines.join('\n') + '\n'
 process.stdout.write(summary)
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary)
-process.exitCode = findings.length ? 1 : 0
+process.exitCode = (requireZero ? total : findings.length) > 0 ? 1 : 0
