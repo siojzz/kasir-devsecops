@@ -2,7 +2,18 @@
 
 Lingkungan Docker Desktop lokal, 1–2 Desember 2026.
 
-## Status gate rilis 2 Desember 2026
+## Verifikasi lanjutan 2 Desember 2026
+
+Trivy 0.77.0, dengan database diperbarui pada 2 Desember 2026 pukul 02.01 WIB, mencatat **12 dari 13 image dengan nol temuan mentah**. Sisa satu Medium adalah CVE-2026-97054 pada plugin Prometheus di Grafana. Critical, High, Low, dan Unknown masing-masing 0. [Scan semua image berdasarkan digest](trivy/release-all-severities-20261202.json)
+
+- **Backend · 0 temuan mentah.** Paket BusyBox, BusyBox binsh, dan SSL client diperbarui ke r32. Migrasi PostgreSQL dan endpoint kesehatan lulus di staging. Smoke test repo juga lulus untuk HTTPS, login, cookie sesi, RBAC, CSRF, logout, rollback konfigurasi, dan backup serta restore database.
+- **Wazuh Manager · 0 temuan mentah.** Image rilis mengganti Filebeat dengan Fluent Bit 5.2.1 yang dibangun dari commit resmi dan Zstandard 1.6.0. Shipper meneruskan alert dan arsip dengan autentikasi TLS, template indeks Wazuh, dan antrean persisten. Staging mengindeks event Suricata, mengirim ulang alert serta arsip setelah Indexer restart, dan mengindeks audit PostgreSQL dalam 6,1 detik.
+- **Wazuh Dashboard 4.14.11 · 0 temuan mentah.** Image memperbarui Joi, cross-spawn, dan minimatch serta mengganti SDK AWS lama. Uji build memverifikasi penandatanganan SigV4 melalui loopback dan dekripsi ciphertext dari SDK sebelumnya. Dashboard lulus autentikasi TLS bersama Manager dan Indexer 4.14.9 di staging.
+- **Grafana 13.3.2 · 1 Medium.** Server dibangun ulang dari commit rilis vendor dengan Go 1.27.4, `golang.org/x/crypto` 0.59.0, dan OpenFGA 1.23.0. Database sehat dan datasource berhasil meminta data ke Prometheus. Binary plugin yang dibangun ulang mengatasi temuan Go, tetapi Grafana menolaknya karena checksum berbeda dari manifest resmi. Image rilis tetap memakai plugin resmi sehingga datasource tetap berfungsi. [Dokumentasi verifikasi plugin](https://grafana.com/docs/grafana/latest/administration/plugin-management/plugin-sign/)
+
+Workflow membangun kandidat Dashboard, Manager dengan Fluent Bit, dan Grafana dengan patch ini. Push menunggu semua hasil mentah 0. Staging memakai proyek dan volume sementara. [Workflow](../.github/workflows/container-security.yml)
+
+## Pemeriksaan awal 2 Desember 2026
 
 Pembaruan UUID 11.1.1 dan json-2-csv 5.5.11 menutup tujuh temuan Dashboard. Build menguji UUID versi 4 dari pemanggil lama dan baru serta ekspor CSV dengan kolom bersarang. Digest akhir lulus autentikasi TLS Dashboard dan Indexer serta uji pengindeksan event Suricata. Event audit PostgreSQL Kasir terindeks dalam 8,2 detik. [Scan digest Dashboard yang diuji di staging](trivy/dashboard-compat-20261202.json)
 

@@ -1,11 +1,28 @@
+FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS grafana-build
+ENV GOTOOLCHAIN=local GOMAXPROCS=2 GOFLAGS="-p=2" CGO_ENABLED=0
+WORKDIR /src
+RUN apk add --no-cache git make \
+    && git init . \
+    && git fetch --depth=1 https://github.com/grafana/grafana.git b8e90ef2a99c8629339e7233a7a813456d87c075 \
+    && git checkout --detach FETCH_HEAD \
+    && test "$(git rev-parse HEAD)" = b8e90ef2a99c8629339e7233a7a813456d87c075
+COPY grafana-openfga-level.go /src/pkg/services/authz/zanzana/logger/openfga_level.go
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    go mod edit -require=golang.org/x/crypto@v0.59.0 -require=github.com/openfga/openfga@v1.23.0 \
+    && make build-go GO_BUILD_TAGS=oss WIRE_TAGS=oss BUILD_VERSION=13.3.2 BUILD_COMMIT=b8e90ef2a99c8629339e7233a7a813456d87c075 \
+    && go version -m ./bin/grafana | grep -F 'golang.org/x/crypto' | grep -F 'v0.59.0' \
+    && go version -m ./bin/grafana | grep -F 'github.com/openfga/openfga' | grep -F 'v1.23.0'
+
 FROM grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
 
 USER root
-RUN apk add --no-cache 'libcrypto3>=3.5.9-r1' 'libssl3>=3.5.9-r1' 'zlib>=1.4-r0'
+RUN apk add --no-cache 'libcrypto3>=3.5.9-r1' 'libssl3>=3.5.9-r1' 'zlib>=1.4-r0' \
+    'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32'
 # Only Prometheus is configured for the Kasir stack. Remove unused vulnerable backends.
 RUN cd /usr/share/grafana/data/plugins-bundled \
     && rm -r -- cloudwatch elasticsearch grafana-postgresql-datasource grafana-pyroscope-datasource \
        influxdb jaeger loki mssql mysql opentsdb stackdriver tempo zipkin
+COPY --from=grafana-build /src/bin/grafana /usr/share/grafana/bin/grafana
 
 USER 472
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

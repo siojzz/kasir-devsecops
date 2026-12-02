@@ -1,0 +1,122 @@
+{
+  "scanner": "Trivy 0.77.0",
+  "databaseUpdatedAt": "2026-12-01T19:01:25.410722442Z",
+  "targets": 13,
+  "total": 1.0,
+  "results": [
+    {
+      "service": "Backend",
+      "image": "kasir-backend:release-scan-candidate",
+      "imageId": "sha256:80f8adb531b5afef6ca3643296604f46dc0831c21b2555b7e177519bf8483d50",
+      "targets": 2,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Frontend",
+      "image": "container:kasir-frontend",
+      "imageId": "sha256:5e265d977f29dd986e1d4396aba224b6d194e2e47ed28781e248838ad429a07b",
+      "targets": 1,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "PostgreSQL",
+      "image": "container:kasir-db",
+      "imageId": "sha256:4279bd81824147ff4992fc182c2e9426acb4ad88dfd669f1bef647428459db31",
+      "targets": 1,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Webhook",
+      "image": "container:kasir-alert-webhook",
+      "imageId": "sha256:c387fa8d2809e3a97fadf48d3fe756e9c4554960133e3ef66db2dd5de9e7d150",
+      "targets": 1,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Suricata",
+      "image": "container:kasir-suricata",
+      "imageId": "sha256:02468abd375db229b002d8def436341ee301b4d0c359ddd8e0c21777992d16f9",
+      "targets": 1,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Prometheus",
+      "image": "kasir-prometheus:full-scan-candidate",
+      "imageId": "sha256:b5e10e25f2760eb6079d9210589ce10bc0ca2b065a430cb6658b22be5e2d87a7",
+      "targets": 2,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Grafana",
+      "image": "kasir-grafana:core-release-candidate",
+      "imageId": "sha256:c60feb9a9e2cf842f9596bcecc341128536ad768ea4a8b03d861f0712bec2cfe",
+      "targets": 4,
+      "total": 1,
+      "findings": [
+        {
+          "target": "usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64",
+          "id": "CVE-2026-97054",
+          "severity": "MEDIUM",
+          "package": "stdlib",
+          "path": null,
+          "installed": "v1.27.3",
+          "fixed": "1.26.11, 1.27.4"
+        }
+      ]
+    },
+    {
+      "service": "Alertmanager",
+      "image": "kasir-alertmanager:full-scan-candidate",
+      "imageId": "sha256:bc1e6954d9c1ad4f9bd6cf48a26016c37e0f617a41a21841233763a2fa609788",
+      "targets": 2,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Blackbox",
+      "image": "kasir-blackbox:full-scan-candidate",
+      "imageId": "sha256:46afb58d441e72582ca96f3856e4f975fb40b2692d706ea3e0a3b836b6b899e9",
+      "targets": 1,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Pushgateway",
+      "image": "kasir-pushgateway:full-scan-candidate",
+      "imageId": "sha256:0f037120eb6054401bedbf00aaf2e3cec5677fdfeeadd6bd6d048facbe7bc544",
+      "targets": 1,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Manager",
+      "image": "kasir-wazuh-manager:shipper-release-candidate",
+      "imageId": "sha256:04330e05818f296643eac90ea066b915a56910bd8688750a2e41cf5f493d1fdd",
+      "targets": 2,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Dashboard",
+      "image": "kasir-wazuh-dashboard:vendor-upgrade-candidate",
+      "imageId": "sha256:a171fba8e852984e7fbc00594456c4bbeb750940781207aeb3231dafe0b39ed2",
+      "targets": 2,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Indexer",
+      "image": "kasir-wazuh-indexer:full-scan-candidate",
+      "imageId": "sha256:59ec76323a18a018deb2516817500303e6a9a99c20670d552bda7140dd506f88",
+      "targets": 2,
+      "total": 0,
+      "findings": []
+    }
+  ]
+}

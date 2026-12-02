@@ -117,7 +117,7 @@ jobs:
     name: Monitoring release image (${{ matrix.service }})
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -216,7 +216,7 @@ jobs:
           retention-days: 14
 
   wazuh_os_candidate:
-    name: Wazuh 4.14.9 release image (${{ matrix.role }})
+    name: Wazuh release image (${{ matrix.role }} ${{ matrix.version }})
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -225,17 +225,20 @@ jobs:
       matrix:
         include:
           - role: manager
+            version: '4.14.9'
             digest: dbb337727a6b6b17e24b1ccfe4c6e95fd983286ba0ccbf29d568144aa9527c6b
             runtime_user: root
             target: manager-python-patched
           - role: indexer
+            version: '4.14.9'
             digest: 615465315b560d974100ea55bbe67efa72afc6490ef563d4d1bef127df0e98f6
             runtime_user: wazuh-indexer
             target: indexer-java-patched
           - role: dashboard
-            digest: e8e2340265feb6f61711d2ba460d04d2dea875ee46de26cd1832da2a3558a341
+            version: '4.14.11'
+            digest: dbcf470ad6079ffae7b0536233495980d71b749b4e970613494bf489b007e814
             runtime_user: wazuh-dashboard
-            target: dashboard-zero-high-candidate
+            target: dashboard-all-severity-candidate
     steps:
       - uses: actions/checkout@v6
         with:
@@ -252,6 +255,7 @@ jobs:
       - name: Build and scan the patched image
         env:
           ROLE: ${{ matrix.role }}
+          VERSION: ${{ matrix.version }}
           DIGEST: ${{ matrix.digest }}
           RUNTIME_USER: ${{ matrix.runtime_user }}
           TARGET: ${{ matrix.target }}
@@ -259,51 +263,27 @@ jobs:
         run: |
           image="kasir-wazuh-$ROLE:os-assessment"
           docker build --pull --target "$TARGET" -f monitoring/wazuh/Dockerfile.os-candidate \
-            --build-arg "WAZUH_IMAGE=wazuh/wazuh-$ROLE:4.14.9@sha256:$DIGEST" \
+            --build-arg "WAZUH_IMAGE=wazuh/wazuh-$ROLE:$VERSION@sha256:$DIGEST" \
             --build-arg "RUNTIME_USER=$RUNTIME_USER" -t "$image" monitoring/wazuh
           if [[ "$ROLE" == manager ]]; then
-            docker build -f monitoring/wazuh/Dockerfile.filebeat-candidate \
-              --build-arg "MANAGER_IMAGE=$image" -t "$image-filebeat" monitoring/wazuh
-            image="$image-filebeat"
-            docker run --rm --network none --entrypoint /usr/share/filebeat/bin/filebeat "$image" \
-              test config -c /etc/filebeat/filebeat.reference.yml \
-              --path.home /usr/share/filebeat --path.config /etc/filebeat --path.data /tmp/filebeat
+            docker build -f monitoring/wazuh/Dockerfile.shipper-candidate \
+              --build-arg "MANAGER_IMAGE=$image" -t "$image-shipper" monitoring/wazuh
+            image="$image-shipper"
+            docker run --rm --network none --entrypoint /usr/local/bin/fluent-bit "$image" --version
           fi
           id="$(docker image inspect --format '{{.Id}}' "$image")"
           docker run --rm -v "$DOCKER_SOCKET:/var/run/docker.sock" \
             -v wazuh-release-trivy-cache:/root/.cache/trivy \
             "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
             --timeout 12m --format json "$id" > trivy.json
-          if node ops/report-trivy-release.cjs --require-zero trivy.json "$id"; then
-            exit 0
-          fi
-          if [[ "$ROLE" != manager ]] || ! jq -e 'any(.Results[] | .Vulnerabilities[]?; .VulnerabilityID == "CVE-2025-68388")' trivy.json >/dev/null; then
-            exit 1
-          fi
-          docker build -f monitoring/wazuh/Dockerfile.filebeat-candidate \
-            --build-arg "MANAGER_IMAGE=kasir-wazuh-manager:os-assessment" \
-            --target filebeat-build-evidence --output type=local,dest=filebeat-evidence monitoring/wazuh
-          binary_hash="$(docker run --rm --network none --entrypoint /usr/bin/sha256sum "$id" \
-            /usr/share/filebeat/bin/filebeat | cut -d ' ' -f 1)"
-          node ops/write-wazuh-filebeat-vex.cjs trivy.json "$id" filebeat-evidence "$binary_hash" filebeat.openvex.json
-          docker run --rm -v "$DOCKER_SOCKET:/var/run/docker.sock" \
-            -v wazuh-release-trivy-cache:/root/.cache/trivy \
-            -v "$PWD/filebeat.openvex.json:/filebeat.openvex.json:ro" \
-            "$TRIVY_IMAGE" image --image-src docker --scanners vuln --timeout 12m --skip-db-update \
-            --vex /filebeat.openvex.json --show-suppressed --format json "$id" > trivy-assessed.json
-          node ops/report-trivy-release.cjs trivy-assessed.json "$id" trivy-assessed-high-critical.json
-          exit 1
+          node ops/report-trivy-release.cjs --require-zero trivy.json "$id"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
         with:
-          name: trivy-wazuh-4.14.9-patched-${{ matrix.role }}-${{ matrix.target }}
+          name: trivy-wazuh-${{ matrix.version }}-patched-${{ matrix.role }}-${{ matrix.target }}
           path: |
             trivy.json
             trivy-high-critical.json
-            filebeat-evidence/
-            filebeat.openvex.json
-            trivy-assessed.json
-            trivy-assessed-high-critical.json
           retention-days: 14
 
   checkov:
