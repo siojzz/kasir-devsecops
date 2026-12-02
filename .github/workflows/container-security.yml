@@ -144,6 +144,13 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
+      - name: Free disk for the Grafana build
+        if: matrix.service == 'grafana'
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          df -h "$RUNNER_TEMP"
+          sudo rm -rf -- /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h "$RUNNER_TEMP"
       - uses: actions/setup-go@v6
         if: matrix.service == 'grafana'
         with:
