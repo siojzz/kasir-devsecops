@@ -144,6 +144,30 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
+      - uses: actions/setup-go@v6
+        if: matrix.service == 'grafana'
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: monitoring/build-grafana.sh
+      - name: Prepare Grafana source
+        if: matrix.service == 'grafana'
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          bash monitoring/build-grafana.sh "$RUNNER_TEMP/grafana-source" prepare
+          cp monitoring/grafana-openfga-level.go \
+            "$RUNNER_TEMP/grafana-source/pkg/services/authz/zanzana/logger/openfga_level.go"
+      - name: Compile patched Grafana
+        if: matrix.service == 'grafana'
+        env:
+          CGO_ENABLED: '0'
+          GOFLAGS: -p=2 -v
+          GOMAXPROCS: '2'
+          GOMEMLIMIT: 2GiB
+          GOTOOLCHAIN: local
+        run: |
+          bash monitoring/build-grafana.sh "$RUNNER_TEMP/grafana-source" compile
+          install -m 0755 "$RUNNER_TEMP/grafana-source/bin/grafana" monitoring/.grafana-ci-bin
       - name: Scan monitoring image for release
         env:
           IMAGE: ${{ matrix.image }}
@@ -151,15 +175,19 @@ jobs:
           GRAFANA_ADMIN_USER: ci
           GRAFANA_ADMIN_PASSWORD: ci-build-placeholder
         run: |
-          for attempt in 1 2; do
-            if docker compose -f monitoring/compose.yaml build --pull "$COMPOSE_SERVICE"; then
-              break
-            fi
-            if [[ "$attempt" == 2 ]]; then
-              exit 1
-            fi
-            sleep 5
-          done
+          if [[ "$COMPOSE_SERVICE" == grafana ]]; then
+            docker build --pull -f monitoring/Dockerfile.grafana --target grafana-ci -t "$IMAGE" monitoring
+          else
+            for attempt in 1 2; do
+              if docker compose -f monitoring/compose.yaml build --pull "$COMPOSE_SERVICE"; then
+                break
+              fi
+              if [[ "$attempt" == 2 ]]; then
+                exit 1
+              fi
+              sleep 5
+            done
+          fi
           id="$(docker image inspect --format '{{.Id}}' "$IMAGE")"
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             "$TRIVY_IMAGE" image --image-src docker --scanners vuln \

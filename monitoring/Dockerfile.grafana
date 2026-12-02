@@ -3,34 +3,26 @@
 FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS grafana-build
 ENV GOTOOLCHAIN=local GOMAXPROCS=2 GOFLAGS="-p=2" CGO_ENABLED=0
 WORKDIR /src
-RUN apk add --no-cache git make \
-    && git init . \
-    && git fetch --depth=1 https://github.com/grafana/grafana.git c1fbf5b69ab389bbad81fce26e45945f67050bbc \
-    && git checkout --detach FETCH_HEAD \
-    && test "$(git rev-parse HEAD)" = c1fbf5b69ab389bbad81fce26e45945f67050bbc
+RUN apk add --no-cache bash git make
+COPY build-grafana.sh /usr/local/bin/build-grafana.sh
+RUN bash /usr/local/bin/build-grafana.sh /src prepare
 COPY grafana-openfga-level.go /src/pkg/services/authz/zanzana/logger/openfga_level.go
-RUN set -eu; \
-    sed -i '/"github.com\/grafana\/grafana\/pkg\/tsdb\/tempo"/d; /tempoService := tempo[.]ProvideService/d; /^[[:space:]]*tempo[.]ProvideService,$/d; s/, tempoService,/ ,/g; s/tempo[.]ProvideService, //g' pkg/server/wire_gen.go pkg/server/wire.go; \
-    sed -i '/"github.com\/grafana\/grafana\/pkg\/tsdb\/tempo"/d; s/, t \*tempo[.]Service,/,/g; /Tempo: .*asBackendPlugin(t),/d; /^[[:space:]]*case Tempo:/{N;d;}' pkg/services/pluginsintegration/coreplugin/coreplugins.go; \
-    gofmt -w pkg/server/wire_gen.go pkg/server/wire.go pkg/services/pluginsintegration/coreplugin/coreplugins.go
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    go mod edit -require=golang.org/x/crypto@v0.59.0 -require=github.com/openfga/openfga@v1.23.0 \
-    && go work edit -replace=k8s.io/api=k8s.io/api@v0.36.2 \
-        -replace=k8s.io/apimachinery=k8s.io/apimachinery@v0.36.2 \
-        -replace=k8s.io/apiserver=k8s.io/apiserver@v0.36.2 \
-        -replace=k8s.io/apiextensions-apiserver=k8s.io/apiextensions-apiserver@v0.36.2 \
-        -replace=k8s.io/client-go=k8s.io/client-go@v0.36.2 \
-    && go list -deps -f '{{with .Module}}{{.Path}}{{end}}' -tags oss ./pkg/cmd/grafana > /tmp/grafana-modules \
-    && ! grep -Fx 'github.com/grafana/tempo' /tmp/grafana-modules \
-    && make build-go GO_BUILD_TAGS=oss WIRE_TAGS=oss BUILD_VERSION=13.1.11 BUILD_COMMIT=c1fbf5b69ab389bbad81fce26e45945f67050bbc
-FROM grafana/grafana:13.1.11@sha256:f7b9953141f928fc5a170746d2d6c7ea0598e9fffcfb50f386d9f185612b96fc
+    bash /usr/local/bin/build-grafana.sh /src compile
+
+FROM grafana/grafana:13.1.11@sha256:f7b9953141f928fc5a170746d2d6c7ea0598e9fffcfb50f386d9f185612b96fc AS grafana-runtime
 USER root
 RUN apk add --no-cache 'libcrypto3>=3.5.9-r2' 'libssl3>=3.5.9-r2' 'zlib>=1.4-r0' \
     'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32' \
     && rm -r -- /usr/share/grafana/data/plugins-bundled/elasticsearch /usr/share/grafana/data/plugins-bundled/zipkin
-COPY --from=grafana-build /src/bin/grafana /usr/share/grafana/bin/grafana
 USER 472
 
 ENV GF_PLUGINS_PREINSTALL_DISABLED=true GF_PLUGIN_PROMETHEUS_AS_EXTERNAL=false
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD wget -qO /dev/null http://127.0.0.1:3000/api/health || exit 1
+
+FROM grafana-runtime AS grafana-ci
+COPY --chmod=0755 .grafana-ci-bin /usr/share/grafana/bin/grafana
+
+FROM grafana-runtime AS grafana-release
+COPY --from=grafana-build /src/bin/grafana /usr/share/grafana/bin/grafana

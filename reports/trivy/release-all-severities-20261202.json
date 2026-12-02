@@ -54,8 +54,8 @@
     },
     {
       "service": "Grafana",
-      "image": "kasir-grafana:integrated-prometheus-release",
-      "imageId": "sha256:63d8aa2bfdfed9ed7dfd9b2503f92800551031fa387e24490611db92829e43fa",
+      "image": "kasir-grafana:split-build-release",
+      "imageId": "sha256:54af3d25fc833aa2fd72d51f1b5a664f337ffd1db60cf3cee8e0f8fd521a1dfa",
       "targets": 3,
       "total": 0,
       "findings": []
