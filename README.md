@@ -6,7 +6,7 @@ Aplikasi kasir dengan React, NGINX, Express, PostgreSQL dan Docker Compose. Admi
 - [PRD dan threat model](docs/PRD.md)
 - [Laporan perbaikan dan matriks 17 kriteria rubrik](reports/remediasi-devsecops-20261201.md)
 - [Remediasi Wazuh dan image monitoring](reports/remediasi-monitoring-wazuh-20261201.md)
-- [Bukti Trivy enam komponen aplikasi dan sensor](reports/trivy/remediasi-image-lokal-20261201.json)
+- [Scan Trivy semua severity untuk 13 image](reports/trivy/release-all-severities-20261202.json)
 - [Workflow GitHub Actions](.github/workflows/container-security.yml)
 
 ## Rehearsal terisolasi

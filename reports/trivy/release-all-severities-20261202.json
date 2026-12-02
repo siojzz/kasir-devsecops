@@ -2,7 +2,7 @@
   "scanner": "Trivy 0.77.0",
   "databaseUpdatedAt": "2026-12-01T19:01:25.410722442Z",
   "targets": 13,
-  "total": 1.0,
+  "total": 0.0,
   "results": [
     {
       "service": "Backend",
@@ -54,21 +54,11 @@
     },
     {
       "service": "Grafana",
-      "image": "kasir-grafana:core-release-candidate",
-      "imageId": "sha256:c60feb9a9e2cf842f9596bcecc341128536ad768ea4a8b03d861f0712bec2cfe",
-      "targets": 4,
-      "total": 1,
-      "findings": [
-        {
-          "target": "usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64",
-          "id": "CVE-2026-97054",
-          "severity": "MEDIUM",
-          "package": "stdlib",
-          "path": null,
-          "installed": "v1.27.3",
-          "fixed": "1.26.11, 1.27.4"
-        }
-      ]
+      "image": "kasir-grafana:integrated-prometheus-release",
+      "imageId": "sha256:63d8aa2bfdfed9ed7dfd9b2503f92800551031fa387e24490611db92829e43fa",
+      "targets": 3,
+      "total": 0,
+      "findings": []
     },
     {
       "service": "Alertmanager",
