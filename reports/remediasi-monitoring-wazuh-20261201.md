@@ -2,6 +2,20 @@
 
 Lingkungan Docker Desktop lokal, 1–2 Desember 2026.
 
+## Perbaikan setelah rerun GitHub Actions
+
+Percobaan kedua di GitHub Actions berhasil membangun Dashboard 4.14.11. Gate kemudian gagal karena Trivy mencatat lima temuan pada image hasil build. [Job Dashboard pada rerun](https://github.com/siojzz/kasir-devsecops/actions/runs/46788325779/job/143253937050)
+
+| Paket | Lokasi | Severity | Versi perbaikan |
+|---|---|---|---|
+| `ws` | Dependensi plugin `reportsDashboards` dan `wazuh` | 2 High | `7.5.14` |
+| `minimatch` | Dependensi runtime Dashboard | 2 Medium | `11.0.8` |
+| `node-forge` | Dependensi runtime Dashboard | 1 Low | `1.4.4` |
+
+Image Dashboard yang sudah diperbarui lulus smoke test pemuatan ketiga paket, autentikasi Dashboard melalui HTTPS, serta pengindeksan event Suricata dan audit PostgreSQL di staging. Pemindaian ulang Dashboard dengan database Trivy tanggal 2 Desember 2026 pukul 08.05 WIB menghasilkan 0 temuan mentah.
+
+Pemindaian lokal pada database yang sama menghasilkan **0 Critical, 0 High, 0 Medium, 0 Low, dan 0 Unknown** pada 13 image berdasarkan digest. Rebuild Frontend, PostgreSQL, dan Webhook mengambil `libcrypto3` dan `libssl3` versi `3.5.10-r0` melalui pembaruan Alpine yang sudah ada. Untuk verifikasi lokal Suricata, baseline image hardened diperbarui dengan RPM resmi AlmaLinux bertanda tangan yang juga dipilih oleh DNF pada build rilis. Paket `python3` dan `python3-libs` menjadi `3.9.25-17.el9_9` dan `sqlite-libs` menjadi `3.34.1-12.el9_9`. GitHub Actions membangun kembali Suricata melalui Dockerfile rilis. [Hasil scan lokal 13 image](trivy/release-rerun-20261202.json)
+
 ## Verifikasi lanjutan 2 Desember 2026
 
 Trivy 0.77.0, dengan database diperbarui pada 2 Desember 2026 pukul 02.01 WIB, mencatat **nol temuan mentah pada seluruh 13 image**. Jumlah Critical, High, Medium, Low, dan Unknown masing-masing 0. [Scan semua image berdasarkan digest](trivy/release-all-severities-20261202.json)

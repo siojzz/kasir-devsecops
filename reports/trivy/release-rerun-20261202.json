@@ -1,0 +1,112 @@
+{
+  "scanner": "Trivy 0.77.0",
+  "databaseUpdatedAt": "2026-12-02T01:05:16.495951898Z",
+  "targets": 13,
+  "total": 0.0,
+  "results": [
+    {
+      "service": "Backend",
+      "image": "kasir-backend:release-scan-candidate",
+      "imageId": "sha256:80f8adb531b5afef6ca3643296604f46dc0831c21b2555b7e177519bf8483d50",
+      "targets": 2,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Frontend",
+      "image": "kasir-frontend:rerun-fix-candidate",
+      "imageId": "sha256:c3e8c6070265ed18f3b3af4549489d3df45cd5766ab741d5d797ddaeb5c12dd8",
+      "targets": 1,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "PostgreSQL",
+      "image": "kasir-database:rerun-fix-candidate",
+      "imageId": "sha256:2fbc534dac3fe49f8dfe5a1b9fff2be18c63b30de1f1cac6bcd76198fe779ea9",
+      "targets": 1,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Webhook",
+      "image": "kasir-webhook:rerun-fix-candidate",
+      "imageId": "sha256:874b346ac946da149f908ce725a2a116e109963ea5a43a5d7aaebbc5084fd5dc",
+      "targets": 1,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Suricata",
+      "image": "kasir-suricata:verified-rpm-candidate",
+      "imageId": "sha256:ebe62366b04cf0d41e42eea6d77c8893972b908f943b3158d165c3ec234f175f",
+      "targets": 1,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Prometheus",
+      "image": "kasir-prometheus:full-scan-candidate",
+      "imageId": "sha256:b5e10e25f2760eb6079d9210589ce10bc0ca2b065a430cb6658b22be5e2d87a7",
+      "targets": 2,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Grafana",
+      "image": "kasir-grafana:split-build-release",
+      "imageId": "sha256:54af3d25fc833aa2fd72d51f1b5a664f337ffd1db60cf3cee8e0f8fd521a1dfa",
+      "targets": 3,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Alertmanager",
+      "image": "kasir-alertmanager:full-scan-candidate",
+      "imageId": "sha256:bc1e6954d9c1ad4f9bd6cf48a26016c37e0f617a41a21841233763a2fa609788",
+      "targets": 2,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Blackbox",
+      "image": "kasir-blackbox:full-scan-candidate",
+      "imageId": "sha256:46afb58d441e72582ca96f3856e4f975fb40b2692d706ea3e0a3b836b6b899e9",
+      "targets": 1,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Pushgateway",
+      "image": "kasir-pushgateway:full-scan-candidate",
+      "imageId": "sha256:0f037120eb6054401bedbf00aaf2e3cec5677fdfeeadd6bd6d048facbe7bc544",
+      "targets": 1,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Manager",
+      "image": "kasir-wazuh-manager:shipper-release-candidate",
+      "imageId": "sha256:04330e05818f296643eac90ea066b915a56910bd8688750a2e41cf5f493d1fdd",
+      "targets": 2,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Dashboard",
+      "image": "kasir-wazuh-dashboard:rerun-fix-candidate",
+      "imageId": "sha256:cf38bdd6f2eeaceb2a7c2166a8e9bb556babc55ec654224b4e54a6ffb0aa7c79",
+      "targets": 2,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Indexer",
+      "image": "kasir-wazuh-indexer:full-scan-candidate",
+      "imageId": "sha256:59ec76323a18a018deb2516817500303e6a9a99c20670d552bda7140dd506f88",
+      "targets": 2,
+      "total": 0,
+      "findings": []
+    }
+  ]
+}
