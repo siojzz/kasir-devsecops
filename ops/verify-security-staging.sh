@@ -133,7 +133,11 @@ fi
 
 # Baseline uses passive rules against the disposable staging frontend.
 zap_status=0
-timeout 5m docker run --rm --name "$prefix-zap" --network "$prefix" --user "$(id -u):$(id -g)" \
+zap_uid="$(id -u)"
+zap_gid="$(id -g)"
+timeout 5m docker run --rm --name "$prefix-zap" --network "$prefix" --user "$zap_uid:$zap_gid" \
+    --tmpfs "/zap-home:rw,nosuid,nodev,mode=0700,uid=$zap_uid,gid=$zap_gid" \
+    -e HOME=/zap-home -e JAVA_TOOL_OPTIONS=-Duser.home=/zap-home \
     -v "$scratch/zap:/zap/wrk:rw" \
     zaproxy/zap-stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c zap-baseline.py \
     -t https://frontend:8443 -m 1 -J zap.json || zap_status=$?

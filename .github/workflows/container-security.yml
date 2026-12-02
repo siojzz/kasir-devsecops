@@ -151,7 +151,15 @@ jobs:
           GRAFANA_ADMIN_USER: ci
           GRAFANA_ADMIN_PASSWORD: ci-build-placeholder
         run: |
-          docker compose -f monitoring/compose.yaml build --pull "$COMPOSE_SERVICE"
+          for attempt in 1 2; do
+            if docker compose -f monitoring/compose.yaml build --pull "$COMPOSE_SERVICE"; then
+              break
+            fi
+            if [[ "$attempt" == 2 ]]; then
+              exit 1
+            fi
+            sleep 5
+          done
           id="$(docker image inspect --format '{{.Id}}' "$IMAGE")"
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
@@ -272,7 +280,9 @@ jobs:
             docker run --rm --network none --entrypoint /usr/local/bin/fluent-bit "$image" --version
           fi
           id="$(docker image inspect --format '{{.Id}}' "$image")"
-          docker run --rm -v "$DOCKER_SOCKET:/var/run/docker.sock" \
+          socket="${DOCKER_SOCKET#unix://}"
+          test -S "$socket"
+          docker run --rm --mount "type=bind,source=$socket,target=/var/run/docker.sock" \
             -v wazuh-release-trivy-cache:/root/.cache/trivy \
             "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
             --timeout 12m --format json "$id" > trivy.json
