@@ -1,0 +1,28 @@
+# Grafana 13.1 retains the core Prometheus datasource and receives vendor security patches.
+# The Kasir deployment provisions Prometheus as its only datasource.
+FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS grafana-build
+ENV GOTOOLCHAIN=local GOMAXPROCS=2 GOFLAGS="-p=2" CGO_ENABLED=0
+WORKDIR /src
+RUN apk add --no-cache bash git make
+COPY build-grafana.sh /usr/local/bin/build-grafana.sh
+RUN bash /usr/local/bin/build-grafana.sh /src prepare
+COPY grafana-openfga-level.go /src/pkg/services/authz/zanzana/logger/openfga_level.go
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    bash /usr/local/bin/build-grafana.sh /src compile
+
+FROM grafana/grafana:13.1.11@sha256:f7b9953141f928fc5a170746d2d6c7ea0598e9fffcfb50f386d9f185612b96fc AS grafana-runtime
+USER root
+RUN apk add --no-cache 'libcrypto3>=3.5.9-r2' 'libssl3>=3.5.9-r2' 'zlib>=1.4-r0' \
+    'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32' \
+    && rm -r -- /usr/share/grafana/data/plugins-bundled/elasticsearch /usr/share/grafana/data/plugins-bundled/zipkin
+USER 472
+
+ENV GF_PLUGINS_PREINSTALL_DISABLED=true GF_PLUGIN_PROMETHEUS_AS_EXTERNAL=false
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD wget -qO /dev/null http://127.0.0.1:3000/api/health || exit 1
+
+FROM grafana-runtime AS grafana-ci
+COPY --chmod=0755 .grafana-ci-bin /usr/share/grafana/bin/grafana
+
+FROM grafana-runtime AS grafana-release
+COPY --from=grafana-build /src/bin/grafana /usr/share/grafana/bin/grafana

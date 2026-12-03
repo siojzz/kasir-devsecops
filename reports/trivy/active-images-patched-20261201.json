@@ -1,0 +1,152 @@
+[
+  {
+    "container": "single-node-wazuh.dashboard-1",
+    "imageId": "sha256:512c75e088fe0206cde331b95366f1f7939aebba6453b90b05bf93b4058cb88a",
+    "high": 0,
+    "critical": 0,
+    "applicableHigh": 0,
+    "applicableCritical": 0,
+    "targets": [
+      "amazon",
+      "node-pkg"
+    ]
+  },
+  {
+    "container": "single-node-wazuh.manager-1",
+    "imageId": "sha256:0f01641ff48d231faa3200e0b1e5ce02f6a4edf4e015c4d3657c0ca4321d0b3d",
+    "high": 1,
+    "critical": 0,
+    "applicableHigh": 0,
+    "applicableCritical": 0,
+    "targets": [
+      "amazon",
+      "gobinary",
+      "python-pkg"
+    ]
+  },
+  {
+    "container": "single-node-wazuh.indexer-1",
+    "imageId": "sha256:182aa741429cc0e9d29e3a150194b1902340c7e3950ee4cf25daf0addf157eab",
+    "high": 0,
+    "critical": 0,
+    "applicableHigh": 0,
+    "applicableCritical": 0,
+    "targets": [
+      "amazon",
+      "jar"
+    ]
+  },
+  {
+    "container": "kasir-prometheus",
+    "imageId": "sha256:b29dd8dd46f7342913b7d065fea4783de9464aeda27b8a8b8bb8ed4dbe2a589b",
+    "high": 0,
+    "critical": 0,
+    "applicableHigh": 0,
+    "applicableCritical": 0,
+    "targets": [
+      "gobinary"
+    ]
+  },
+  {
+    "container": "kasir-alertmanager",
+    "imageId": "sha256:a20a5990075be86a84253c5a5b33faf3c2d79e1592dc290d4c1311d2c0516dca",
+    "high": 0,
+    "critical": 0,
+    "applicableHigh": 0,
+    "applicableCritical": 0,
+    "targets": [
+      "gobinary"
+    ]
+  },
+  {
+    "container": "kasir-grafana",
+    "imageId": "sha256:8a5f5f90e2e43a9586890688d6315cf8173492c799007bcdacd97c04906b5b21",
+    "high": 0,
+    "critical": 0,
+    "applicableHigh": 0,
+    "applicableCritical": 0,
+    "targets": [
+      "alpine",
+      "gobinary",
+      "node-pkg"
+    ]
+  },
+  {
+    "container": "kasir-pushgateway",
+    "imageId": "sha256:dabba7d4130c0440bf548e79b0219162a78ce692b5ba386b83d8488864b52992",
+    "high": 0,
+    "critical": 0,
+    "applicableHigh": 0,
+    "applicableCritical": 0,
+    "targets": [
+      "gobinary"
+    ]
+  },
+  {
+    "container": "kasir-blackbox-exporter",
+    "imageId": "sha256:4679070f6a7aebcb444ce48c06fda610860ef6f7a2c5acf9102c88a10e807bc2",
+    "high": 0,
+    "critical": 0,
+    "applicableHigh": 0,
+    "applicableCritical": 0,
+    "targets": [
+      "gobinary"
+    ]
+  },
+  {
+    "container": "kasir-frontend",
+    "imageId": "sha256:5e265d977f29dd986e1d4396aba224b6d194e2e47ed28781e248838ad429a07b",
+    "high": 0,
+    "critical": 0,
+    "applicableHigh": 0,
+    "applicableCritical": 0,
+    "targets": [
+      "alpine"
+    ]
+  },
+  {
+    "container": "kasir-suricata",
+    "imageId": "sha256:02468abd375db229b002d8def436341ee301b4d0c359ddd8e0c21777992d16f9",
+    "high": 0,
+    "critical": 0,
+    "applicableHigh": 0,
+    "applicableCritical": 0,
+    "targets": [
+      "alma"
+    ]
+  },
+  {
+    "container": "kasir-backend",
+    "imageId": "sha256:5bf39bba7d4464f1b0575942444acd0a59ddd9ad23979d77287b37d8f6f3a056",
+    "high": 0,
+    "critical": 0,
+    "applicableHigh": 0,
+    "applicableCritical": 0,
+    "targets": [
+      "alpine",
+      "node-pkg"
+    ]
+  },
+  {
+    "container": "kasir-db",
+    "imageId": "sha256:4279bd81824147ff4992fc182c2e9426acb4ad88dfd669f1bef647428459db31",
+    "high": 0,
+    "critical": 0,
+    "applicableHigh": 0,
+    "applicableCritical": 0,
+    "targets": [
+      "alpine"
+    ]
+  },
+  {
+    "container": "kasir-alert-webhook",
+    "imageId": "sha256:c387fa8d2809e3a97fadf48d3fe756e9c4554960133e3ef66db2dd5de9e7d150",
+    "high": 0,
+    "critical": 0,
+    "applicableHigh": 0,
+    "applicableCritical": 0,
+    "targets": [
+      "alpine"
+    ]
+  }
+]

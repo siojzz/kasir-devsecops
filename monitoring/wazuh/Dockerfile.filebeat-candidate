@@ -1,0 +1,49 @@
+#checkov:skip=CKV_DOCKER_7:The alternative base is the locally built Manager candidate used only for assessment.
+#checkov:skip=CKV_DOCKER_3:The Manager vendor entrypoint requires its original startup user.
+#checkov:skip=CKV_DOCKER_2:The candidate inherits Manager startup and is health-checked during assessment.
+ARG MANAGER_IMAGE=kasir-wazuh-manager:os-python-candidate
+FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS filebeat-source
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOMAXPROCS=2 GOFLAGS=-mod=mod
+WORKDIR /src
+
+# Filebeat 7.10.2-2 reports this revision in the Wazuh package.
+RUN apk add --no-cache git \
+    && git init . \
+    && git fetch --depth=1 https://github.com/elastic/beats.git aacf9ecd9c494aa0908f61fbca82c906b16562a8 \
+    && git checkout --detach FETCH_HEAD \
+    && test "$(git rev-parse HEAD)" = aacf9ecd9c494aa0908f61fbca82c906b16562a8
+
+FROM filebeat-source AS filebeat-build
+COPY filebeat-mqtt-token.patch /tmp/filebeat-mqtt-token.patch
+
+# Match the split RPC/API modules required by gRPC to avoid duplicate packages.
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    git apply /tmp/filebeat-mqtt-token.patch \
+    && go mod edit -go=1.26.0 \
+      -require=github.com/containerd/containerd@v1.7.36 \
+      -require=github.com/docker/distribution@v2.8.2+incompatible \
+      -require=github.com/eclipse/paho.mqtt.golang@v1.5.1 \
+      -require=github.com/gogo/protobuf@v1.3.2 \
+      -require=github.com/gorilla/websocket@v1.5.3 \
+      -require=github.com/klauspost/compress@v1.18.7 \
+      -require=github.com/miekg/dns@v1.1.25 \
+      -require=github.com/sirupsen/logrus@v1.9.3 \
+      -require=go.elastic.co/apm@v1.11.0 \
+      -require=golang.org/x/crypto@v0.59.0 \
+      -require=golang.org/x/net@v0.62.0 \
+      -require=google.golang.org/grpc@v1.83.2 \
+      -require=google.golang.org/genproto@v0.0.0-20260526163538-3dc84a4a5aaa \
+    && go list -deps ./filebeat > /tmp/filebeat-packages \
+    && ! grep -Eq '^github[.]com/elastic/beats(/v7)?/packetbeat(/|$)' /tmp/filebeat-packages \
+    && go build -p 2 -trimpath -ldflags '-s -w' -o /out/filebeat ./filebeat \
+    && sha256sum /out/filebeat | cut -d ' ' -f 1 > /tmp/filebeat-sha256
+
+FROM scratch AS filebeat-build-evidence
+COPY --from=filebeat-build /tmp/filebeat-packages /filebeat-packages.txt
+COPY --from=filebeat-build /tmp/filebeat-sha256 /filebeat-sha256.txt
+
+FROM ${MANAGER_IMAGE} AS manager-with-patched-grpc
+COPY --from=filebeat-build /out/filebeat /usr/share/filebeat/bin/filebeat
+RUN /usr/share/filebeat/bin/filebeat version | grep -F 'filebeat version 7.10.2' \
+    && /var/ossec/framework/python/bin/python3 -m pip uninstall -y pip \
+    && /var/ossec/framework/python/bin/python3 -c "from importlib.util import find_spec; assert find_spec('pip') is None; import wazuh"

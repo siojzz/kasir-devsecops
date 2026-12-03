@@ -1,0 +1,113 @@
+
+---
+- name: Recover Kasir Backend Using Ansible
+  hosts: local
+  connection: local
+  gather_facts: false
+
+  vars:
+    project_dir: "/mnt/c/Users/array/OneDrive/Documents/kasir-devsecops/kasir-devsecops/kasir-devsecops-terbaru"
+
+  tasks:
+    - name: Check Docker Compose configuration
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - config
+          - -q
+      args:
+        chdir: "{{ project_dir }}"
+      changed_when: false
+
+    - name: Check PostgreSQL health before backend recovery
+      ansible.builtin.command:
+        argv:
+          - docker
+          - inspect
+          - --format
+          - "{{ '{{' }}.State.Health.Status{{ '}}' }}"
+          - kasir-db
+      register: database_health
+      changed_when: false
+      retries: 12
+      delay: 5
+      until: database_health.stdout == "healthy"
+
+    - name: Verify local backend image exists
+      ansible.builtin.command:
+        argv:
+          - docker
+          - image
+          - inspect
+          - kasir-backend:local
+      changed_when: false
+
+    - name: Recreate backend without rebuilding its image
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - up
+          - -d
+          - --no-deps
+          - --no-build
+          - --force-recreate
+          - backend
+      args:
+        chdir: "{{ project_dir }}"
+      register: backend_recovery
+      changed_when: true
+
+    - name: Wait until backend becomes healthy
+      ansible.builtin.command:
+        argv:
+          - docker
+          - inspect
+          - --format
+          - "{{ '{{' }}.State.Health.Status{{ '}}' }}"
+          - kasir-backend
+      register: backend_health
+      changed_when: false
+      retries: 24
+      delay: 5
+      until: backend_health.stdout == "healthy"
+
+    - name: Reattach Suricata to the recreated backend
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - up
+          - -d
+          - --no-deps
+          - --no-build
+          - --force-recreate
+          - --wait
+          - --wait-timeout
+          - "30"
+          - suricata
+      args:
+        chdir: "{{ project_dir }}"
+      changed_when: true
+
+    - name: Verify application API health
+      ansible.builtin.command:
+        argv:
+          - curl
+          - -kfsS
+          - --max-time
+          - "5"
+          - https://127.0.0.1:18443/api/health
+      register: api_health
+      changed_when: false
+      retries: 6
+      delay: 5
+      until: api_health.rc == 0
+
+    - name: Assert successful recovery
+      ansible.builtin.assert:
+        that:
+          - "'\"status\":\"ok\"' in api_health.stdout"
+        success_msg: "PASS: Backend recovery completed successfully."
+        fail_msg: "FAIL: Backend recovery verification failed."

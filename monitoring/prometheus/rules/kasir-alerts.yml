@@ -1,0 +1,107 @@
+﻿groups:
+  - name: kasir-service-availability
+    rules:
+      - alert: KasirBlackboxExporterUnavailable
+        expr: up{job="blackbox-exporter"} == 0 or absent(up{job="blackbox-exporter"})
+        for: 1m
+        labels:
+          severity: critical
+          component: monitoring
+        annotations:
+          summary: Blackbox Exporter tidak tersedia
+          description: Prometheus kehilangan akses ke exporter yang menjalankan probe layanan Kasir.
+
+      - alert: KasirFrontendDown
+        expr: probe_success{job="blackbox-frontend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: frontend
+        annotations:
+          summary: Kasir frontend tidak dapat diakses
+          description: Pemeriksaan HTTPS frontend gagal.
+
+      - alert: KasirBackendDown
+        expr: probe_success{job="blackbox-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: backend
+        annotations:
+          summary: Kasir backend tidak merespons
+          description: Endpoint backend health check gagal.
+
+      - alert: KasirPostgresDown
+        expr: probe_success{job="blackbox-postgres"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: database
+        annotations:
+          summary: Port PostgreSQL tidak dapat diakses
+          description: Pemeriksaan koneksi TCP PostgreSQL gagal.
+
+  - name: kasir-container-monitoring
+    rules:
+      - alert: KasirContainerDown
+        expr: kasir_container_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Container Kasir berhenti
+          description: Container {{ $labels.container }} tidak berjalan.
+
+      - alert: KasirContainerUnhealthy
+        expr: kasir_container_healthy == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Container Kasir unhealthy
+          description: Health check {{ $labels.container }} gagal.
+
+      - alert: KasirContainerCpuHigh
+        expr: kasir_container_cpu_percent > 80
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: CPU container Kasir tinggi
+          description: CPU {{ $labels.container }} melebihi 80 persen.
+
+      - alert: KasirContainerMemoryHigh
+        expr: kasir_container_memory_usage_bytes > 536870912
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Memori container Kasir tinggi
+          description: Penggunaan memori {{ $labels.container }} melebihi 512 MiB.
+
+      - alert: KasirContainerOOMKilled
+        expr: kasir_container_oom_killed == 1
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: Container Kasir mengalami OOMKilled
+          description: Docker mendeteksi OOM pada {{ $labels.container }}.
+
+      - alert: KasirContainerRestarted
+        expr: kasir_container_restart_increased == 1
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: Container Kasir mengalami restart
+          description: Restart count {{ $labels.container }} bertambah.
+
+      - alert: KasirDockerMonitorStale
+        expr: time() - kasir_monitor_last_success_timestamp_seconds > 600
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Docker monitoring tidak memperbarui metrik
+          description: Snapshot monitoring tidak diperbarui selama lebih dari 10 menit.

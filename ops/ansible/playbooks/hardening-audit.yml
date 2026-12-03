@@ -1,0 +1,190 @@
+---
+- name: Kasir DevSecOps Runtime Hardening Audit
+  hosts: local
+  connection: local
+  gather_facts: false
+
+  vars:
+    required_postgres_capabilities:
+      - CAP_CHOWN
+      - CAP_DAC_OVERRIDE
+      - CAP_FOWNER
+      - CAP_SETGID
+      - CAP_SETUID
+
+  tasks:
+    - name: Inspect Kasir containers
+      ansible.builtin.command:
+        argv:
+          - docker
+          - inspect
+          - "{{ item }}"
+      loop:
+        - kasir-frontend
+        - kasir-backend
+        - kasir-db
+      register: container_inspections
+      changed_when: false
+      no_log: true
+
+    - name: Build container inspection facts
+      ansible.builtin.set_fact:
+        kasir_container_inspect: >-
+          {{
+            kasir_container_inspect | default({}) |
+            combine({
+              item.item: (item.stdout | from_json | first)
+            })
+          }}
+      loop: "{{ container_inspections.results }}"
+      no_log: true
+
+    - name: Display runtime security configuration
+      ansible.builtin.debug:
+        msg:
+          container: "{{ item.key }}"
+          image: "{{ item.value.Config.Image }}"
+          read_only: "{{ item.value.HostConfig.ReadonlyRootfs }}"
+          privileged: "{{ item.value.HostConfig.Privileged }}"
+          cap_drop: "{{ item.value.HostConfig.CapDrop | default([]) }}"
+          cap_add: "{{ item.value.HostConfig.CapAdd | default([]) }}"
+          security_options: "{{ item.value.HostConfig.SecurityOpt | default([]) }}"
+          port_bindings: "{{ item.value.NetworkSettings.Ports | default({}, true) }}"
+      loop: "{{ kasir_container_inspect | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Inspect database network
+      ansible.builtin.command:
+        argv:
+          - docker
+          - network
+          - inspect
+          - kasir-devsecops-terbaru_database_net
+      register: database_network_inspection
+      changed_when: false
+
+    - name: Verify database network isolation
+      ansible.builtin.assert:
+        that:
+          - (database_network_inspection.stdout | from_json | first).Internal | bool
+        success_msg: "PASS: Database network is internal."
+        fail_msg: "FAIL: Database network is not internal."
+
+    - name: Check backend has no published host ports
+      ansible.builtin.assert:
+        that:
+          - >-
+            (
+              kasir_container_inspect['kasir-backend'].NetworkSettings.Ports
+              | default({}, true)
+              | dict2items
+              | selectattr('value')
+              | list
+              | length
+            ) == 0
+        success_msg: "PASS: Backend has no published host ports."
+        fail_msg: "FAIL: Backend has published host ports."
+
+    - name: Check PostgreSQL has no published host ports
+      ansible.builtin.assert:
+        that:
+          - >-
+            (
+              kasir_container_inspect['kasir-db'].NetworkSettings.Ports
+              | default({}, true)
+              | dict2items
+              | selectattr('value')
+              | list
+              | length
+            ) == 0
+        success_msg: "PASS: PostgreSQL has no published host ports."
+        fail_msg: "FAIL: PostgreSQL has published host ports."
+
+    - name: Check frontend hardening
+      ansible.builtin.assert:
+        that:
+          - kasir_container_inspect['kasir-frontend'].HostConfig.ReadonlyRootfs | bool
+          - "'ALL' in (kasir_container_inspect['kasir-frontend'].HostConfig.CapDrop | default([]))"
+          - "'no-new-privileges:true' in (kasir_container_inspect['kasir-frontend'].HostConfig.SecurityOpt | default([]))"
+          - not (kasir_container_inspect['kasir-frontend'].HostConfig.Privileged | bool)
+        success_msg: "PASS: Frontend hardening is active."
+        fail_msg: "FAIL: Frontend hardening configuration is incomplete."
+
+    - name: Check backend hardening
+      ansible.builtin.assert:
+        that:
+          - kasir_container_inspect['kasir-backend'].HostConfig.ReadonlyRootfs | bool
+          - "'ALL' in (kasir_container_inspect['kasir-backend'].HostConfig.CapDrop | default([]))"
+          - "'no-new-privileges:true' in (kasir_container_inspect['kasir-backend'].HostConfig.SecurityOpt | default([]))"
+          - not (kasir_container_inspect['kasir-backend'].HostConfig.Privileged | bool)
+        success_msg: "PASS: Backend hardening is active."
+        fail_msg: "FAIL: Backend hardening configuration is incomplete."
+
+    - name: Check PostgreSQL hardening
+      ansible.builtin.assert:
+        that:
+          - kasir_container_inspect['kasir-db'].HostConfig.ReadonlyRootfs | bool
+          - "'ALL' in (kasir_container_inspect['kasir-db'].HostConfig.CapDrop | default([]))"
+          - "'no-new-privileges:true' in (kasir_container_inspect['kasir-db'].HostConfig.SecurityOpt | default([]))"
+          - not (kasir_container_inspect['kasir-db'].HostConfig.Privileged | bool)
+          - >-
+            (
+              required_postgres_capabilities
+              | difference(kasir_container_inspect['kasir-db'].HostConfig.CapAdd | default([], true))
+              | length
+            ) == 0
+          - >-
+            (
+              kasir_container_inspect['kasir-db'].HostConfig.CapAdd | default([], true)
+              | difference(required_postgres_capabilities)
+              | length
+            ) == 0
+        success_msg: "PASS: PostgreSQL hardening is active with the tested minimum capabilities."
+        fail_msg: "FAIL: PostgreSQL hardening configuration is incomplete or unexpected."
+
+    - name: Inspect PostgreSQL process privileges
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - kasir-db
+          - sh
+          - -c
+          - "awk '/^(Name|Uid|Gid|CapEff):/' /proc/1/status"
+      register: postgres_process_status
+      changed_when: false
+
+    - name: Verify PostgreSQL runs without effective capabilities
+      ansible.builtin.assert:
+        that:
+          - postgres_process_status.stdout is search('(?m)^Uid:\\s+70\\s+70\\s+70\\s+70\\s*$')
+          - postgres_process_status.stdout is search('(?m)^CapEff:\\s+0000000000000000\\s*$')
+        success_msg: "PASS: PostgreSQL runs as UID 70 with zero effective capabilities."
+        fail_msg: "FAIL: PostgreSQL process privileges do not match the expected configuration."
+
+    - name: Report frontend network exposure for review
+      ansible.builtin.debug:
+        msg: >-
+          REVIEW: Frontend published ports are
+          {{ kasir_container_inspect['kasir-frontend'].NetworkSettings.Ports | default({}, true) }}.
+          Confirm the host firewall and network access restrictions.
+
+    - name: PostgreSQL connectivity verification
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - kasir-db
+          - sh
+          - -c
+          - 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+      register: postgres_readiness
+      changed_when: false
+
+    - name: Verify PostgreSQL is accepting connections
+      ansible.builtin.assert:
+        that:
+          - "'accepting connections' in postgres_readiness.stdout"
+        success_msg: "PASS: PostgreSQL is accepting connections."
+        fail_msg: "FAIL: PostgreSQL is not accepting connections."

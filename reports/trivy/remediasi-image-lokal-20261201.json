@@ -1,0 +1,59 @@
+[
+    {
+        "Service":  "kasir-backend",
+        "ImageID":  "sha256:5bf39bba7d4464f1b0575942444acd0a59ddd9ad23979d77287b37d8f6f3a056",
+        "Targets":  [
+                        "alpine",
+                        "node-pkg"
+                    ],
+        "Total":  0,
+        "Severity":  [
+
+                     ]
+    },
+    {
+        "Service":  "kasir-frontend",
+        "ImageID":  "sha256:5e265d977f29dd986e1d4396aba224b6d194e2e47ed28781e248838ad429a07b",
+        "Targets":  "alpine",
+        "Total":  0,
+        "Severity":  [
+
+                     ]
+    },
+    {
+        "Service":  "kasir-db",
+        "ImageID":  "sha256:4279bd81824147ff4992fc182c2e9426acb4ad88dfd669f1bef647428459db31",
+        "Targets":  "alpine",
+        "Total":  0,
+        "Severity":  [
+
+                     ]
+    },
+    {
+        "Service":  "kasir-setup-runtime",
+        "ImageID":  "sha256:4279bd81824147ff4992fc182c2e9426acb4ad88dfd669f1bef647428459db31",
+        "Targets":  "alpine",
+        "Total":  0,
+        "Severity":  [
+
+                     ]
+    },
+    {
+        "Service":  "kasir-suricata",
+        "ImageID":  "sha256:02468abd375db229b002d8def436341ee301b4d0c359ddd8e0c21777992d16f9",
+        "Targets":  "alma",
+        "Total":  0,
+        "Severity":  [
+
+                     ]
+    },
+    {
+        "Service":  "kasir-alert-webhook",
+        "ImageID":  "sha256:c387fa8d2809e3a97fadf48d3fe756e9c4554960133e3ef66db2dd5de9e7d150",
+        "Targets":  "alpine",
+        "Total":  0,
+        "Severity":  [
+
+                     ]
+    }
+]

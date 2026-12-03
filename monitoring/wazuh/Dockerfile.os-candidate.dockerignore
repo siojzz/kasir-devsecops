@@ -1,0 +1,6 @@
+**
+!manager-security-requirements.txt
+!indexer-java-lock.txt
+!dashboard-node-compat.cjs
+!dashboard-aws-compat.cjs
+!dashboard-aws-connector.cjs

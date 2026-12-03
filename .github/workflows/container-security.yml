@@ -1,0 +1,386 @@
+name: DevSecOps Security Checks
+
+on:
+  pull_request:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source:
+    name: Tests, SCA, SAST and secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Backend tests
+        working-directory: backend
+        run: |
+          npm ci
+          npm test
+      - name: Frontend lint and build
+        working-directory: frontend
+        if: ${{ !cancelled() }}
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+      - name: Audit both npm lockfiles
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          npm --prefix backend audit --audit-level=high || status=1
+          npm --prefix frontend audit --audit-level=high || status=1
+          exit "$status"
+      - name: Semgrep application security
+        if: ${{ !cancelled() }}
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src \
+            semgrep/semgrep@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1 \
+            semgrep scan --config p/javascript --config p/typescript \
+            --config p/owasp-top-ten --metrics off --error backend/src frontend/src
+      - name: Secret scan including Git history
+        if: ${{ !cancelled() }}
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+            ghcr.io/gitleaks/gitleaks@sha256:691af3c7c5a48b16f187ce3446d5f194838f91238f27270ed36eef6359a574d9 \
+            git --log-opts="--all" --redact=100 /repo
+
+  image:
+    name: Image gate (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: backend
+            dockerfile: backend/Dockerfile
+          - service: frontend
+            dockerfile: frontend/Dockerfile
+          - service: database
+            dockerfile: ops/docker/Dockerfile.postgres-hardened
+          - service: webhook
+            dockerfile: monitoring/webhook-bridge/Dockerfile
+            context: monitoring/webhook-bridge
+          - service: suricata
+            dockerfile: ops/docker/Dockerfile.suricata-hardened
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Resolve and scan image
+        env:
+          SERVICE: ${{ matrix.service }}
+          DOCKERFILE: ${{ matrix.dockerfile }}
+          CONTEXT: ${{ matrix.context }}
+        run: |
+          image="kasir-$SERVICE:ci"
+          docker build --pull -f "$DOCKERFILE" -t "$image" "${CONTEXT:-.}"
+          id="$(docker image inspect --format '{{.Id}}' "$image")"
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
+            --timeout 12m --format json "$id" > trivy.json
+          jq -e --arg id "$id" '.Metadata.ImageID == $id and (.Results | length > 0)' trivy.json >/dev/null
+          jq -r '[.Results[] | .Vulnerabilities[]?] | group_by(.Severity)[] | "\(.[0].Severity): \(length)"' trivy.json
+          jq -e '[.Results[] | .Vulnerabilities[]?] | length == 0' trivy.json
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
+        with:
+          name: trivy-${{ matrix.service }}
+          path: trivy.json
+          retention-days: 14
+
+  vendor:
+    name: Monitoring release image (${{ matrix.service }})
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: prometheus
+            image: kasir-prometheus:patched
+            compose_service: prometheus
+          - service: grafana
+            image: kasir-grafana:patched
+            compose_service: grafana
+          - service: alertmanager
+            image: kasir-alertmanager:patched
+            compose_service: alertmanager
+          - service: blackbox
+            image: kasir-blackbox-exporter:patched
+            compose_service: blackbox-exporter
+          - service: pushgateway
+            image: kasir-pushgateway:patched
+            compose_service: pushgateway
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Free disk for the Grafana build
+        if: matrix.service == 'grafana'
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          df -h "$RUNNER_TEMP"
+          sudo rm -rf -- /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h "$RUNNER_TEMP"
+      - uses: actions/setup-go@v6
+        if: matrix.service == 'grafana'
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: monitoring/build-grafana.sh
+      - name: Prepare Grafana source
+        if: matrix.service == 'grafana'
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          bash monitoring/build-grafana.sh "$RUNNER_TEMP/grafana-source" prepare
+          cp monitoring/grafana-openfga-level.go \
+            "$RUNNER_TEMP/grafana-source/pkg/services/authz/zanzana/logger/openfga_level.go"
+      - name: Compile patched Grafana
+        if: matrix.service == 'grafana'
+        env:
+          CGO_ENABLED: '0'
+          GOFLAGS: -p=2 -v
+          GOMAXPROCS: '2'
+          GOMEMLIMIT: 2GiB
+          GOTOOLCHAIN: local
+        run: |
+          bash monitoring/build-grafana.sh "$RUNNER_TEMP/grafana-source" compile
+          install -m 0755 "$RUNNER_TEMP/grafana-source/bin/grafana" monitoring/.grafana-ci-bin
+      - name: Scan monitoring image for release
+        env:
+          IMAGE: ${{ matrix.image }}
+          COMPOSE_SERVICE: ${{ matrix.compose_service }}
+          GRAFANA_ADMIN_USER: ci
+          GRAFANA_ADMIN_PASSWORD: ci-build-placeholder
+        run: |
+          if [[ "$COMPOSE_SERVICE" == grafana ]]; then
+            docker build --pull -f monitoring/Dockerfile.grafana --target grafana-ci -t "$IMAGE" monitoring
+          else
+            for attempt in 1 2; do
+              if docker compose -f monitoring/compose.yaml build --pull "$COMPOSE_SERVICE"; then
+                break
+              fi
+              if [[ "$attempt" == 2 ]]; then
+                exit 1
+              fi
+              sleep 5
+            done
+          fi
+          id="$(docker image inspect --format '{{.Id}}' "$IMAGE")"
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
+            --timeout 12m --format json "$id" > trivy.json
+          node ops/report-trivy-release.cjs --require-zero trivy.json "$id"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
+        with:
+          name: trivy-${{ matrix.service }}
+          path: |
+            trivy.json
+            trivy-high-critical.json
+          retention-days: 14
+
+  wazuh_candidate:
+    name: Wazuh Manager candidate assessment
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Build the Wazuh candidate
+        run: |
+          docker build --pull -f monitoring/wazuh/Dockerfile.manager-candidate \
+            -t kasir-wazuh-manager:security-candidate monitoring/wazuh
+      - name: Smoke test with no network or deployment volumes
+        run: |
+          docker run --detach --rm --network none --memory 768m --cpus 1 \
+            --name wazuh-candidate-smoke kasir-wazuh-manager:security-candidate
+          trap 'docker stop --time 4 wazuh-candidate-smoke >/dev/null 2>&1 || true' EXIT
+          for ((attempt = 0; attempt < 12; attempt++)); do
+            if docker exec wazuh-candidate-smoke /var/ossec/bin/wazuh-control status \
+                | grep -F 'wazuh-analysisd is running'; then
+              break
+            fi
+            sleep 4
+          done
+          docker exec wazuh-candidate-smoke /var/ossec/bin/wazuh-control status \
+            | grep -F 'wazuh-analysisd is running'
+          docker exec wazuh-candidate-smoke timeout 20 /var/ossec/bin/wazuh-analysisd -t
+          docker exec wazuh-candidate-smoke /var/ossec/framework/python/bin/python3 -m pip check
+      - name: Scan and enforce candidate policy
+        if: ${{ !cancelled() }}
+        run: |
+          id="$(docker image inspect --format '{{.Id}}' kasir-wazuh-manager:security-candidate)"
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
+            --timeout 12m --format json "$id" > trivy.json
+          node ops/report-trivy-release.cjs trivy.json "$id"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
+        with:
+          name: trivy-wazuh-manager-candidate
+          path: |
+            trivy.json
+            trivy-high-critical.json
+          retention-days: 14
+
+  wazuh_os_candidate:
+    name: Wazuh release image (${{ matrix.role }} ${{ matrix.version }})
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: manager
+            version: '4.14.9'
+            digest: dbb337727a6b6b17e24b1ccfe4c6e95fd983286ba0ccbf29d568144aa9527c6b
+            runtime_user: root
+            target: manager-python-patched
+          - role: indexer
+            version: '4.14.9'
+            digest: 615465315b560d974100ea55bbe67efa72afc6490ef563d4d1bef127df0e98f6
+            runtime_user: wazuh-indexer
+            target: indexer-java-patched
+          - role: dashboard
+            version: '4.14.11'
+            digest: dbcf470ad6079ffae7b0536233495980d71b749b4e970613494bf489b007e814
+            runtime_user: wazuh-dashboard
+            target: dashboard-all-severity-candidate
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Enable the containerd image store for Manager digests
+        if: matrix.role == 'manager'
+        id: wazuh_docker
+        uses: docker/setup-docker-action@3f1ab1ab0e29231562e4db4ca600c1a49653bac6 # v5.7.0
+        with:
+          daemon-config: '{"features":{"containerd-snapshotter":true}}'
+      - name: Build and scan the patched image
+        env:
+          ROLE: ${{ matrix.role }}
+          VERSION: ${{ matrix.version }}
+          DIGEST: ${{ matrix.digest }}
+          RUNTIME_USER: ${{ matrix.runtime_user }}
+          TARGET: ${{ matrix.target }}
+          DOCKER_SOCKET: ${{ steps.wazuh_docker.outputs.sock || '/var/run/docker.sock' }}
+        run: |
+          image="kasir-wazuh-$ROLE:os-assessment"
+          docker build --pull --target "$TARGET" -f monitoring/wazuh/Dockerfile.os-candidate \
+            --build-arg "WAZUH_IMAGE=wazuh/wazuh-$ROLE:$VERSION@sha256:$DIGEST" \
+            --build-arg "RUNTIME_USER=$RUNTIME_USER" -t "$image" monitoring/wazuh
+          if [[ "$ROLE" == manager ]]; then
+            docker build -f monitoring/wazuh/Dockerfile.shipper-candidate \
+              --build-arg "MANAGER_IMAGE=$image" -t "$image-shipper" monitoring/wazuh
+            image="$image-shipper"
+            docker run --rm --network none --entrypoint /usr/local/bin/fluent-bit "$image" --version
+          fi
+          id="$(docker image inspect --format '{{.Id}}' "$image")"
+          socket="${DOCKER_SOCKET#unix://}"
+          test -S "$socket"
+          docker run --rm --mount "type=bind,source=$socket,target=/var/run/docker.sock" \
+            -v wazuh-release-trivy-cache:/root/.cache/trivy \
+            "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
+            --timeout 12m --format json "$id" > trivy.json
+          node ops/report-trivy-release.cjs --require-zero trivy.json "$id"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
+        with:
+          name: trivy-wazuh-${{ matrix.version }}-patched-${{ matrix.role }}-${{ matrix.target }}
+          path: |
+            trivy.json
+            trivy-high-critical.json
+          retention-days: 14
+
+  checkov:
+    name: IaC static analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Scan Dockerfiles and Ansible
+        run: |
+          docker run --rm -v "$PWD:/project:ro" \
+            bridgecrew/checkov@sha256:2df9b825a73bf4d09f0ab0d71b12844801454c3c35430162e7e2cf0e60e34e40 \
+            --directory /project --framework dockerfile ansible --compact
+
+  staging:
+    name: Isolated staging checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build and verify isolated staging
+        shell: bash
+        run: |
+          mkdir -p staging-evidence
+          bash ops/verify-security-staging.sh 2>&1 | tee staging-evidence/run.log
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && hashFiles('staging-evidence/run.log') != '' }}
+        with:
+          name: staging-security
+          path: staging-evidence/
+          retention-days: 14
+
+  security:
+    name: Required security checks
+    runs-on: ubuntu-latest
+    if: ${{ always() }}
+    needs: [source, image, vendor, wazuh_os_candidate, checkov, staging]
+    steps:
+      - env:
+          SOURCE: ${{ needs.source.result }}
+          IMAGE: ${{ needs.image.result }}
+          CHECKOV: ${{ needs.checkov.result }}
+          STAGING: ${{ needs.staging.result }}
+          VENDOR: ${{ needs.vendor.result }}
+          WAZUH: ${{ needs.wazuh_os_candidate.result }}
+          RELEASE_CHECK: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+        run: |
+          test "$SOURCE,$IMAGE,$CHECKOV,$STAGING" = success,success,success,success
+          if [[ "$RELEASE_CHECK" == true ]]; then
+            test "$VENDOR,$WAZUH" = success,success
+          fi

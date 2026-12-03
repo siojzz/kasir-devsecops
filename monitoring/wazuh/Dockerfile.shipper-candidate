@@ -1,0 +1,50 @@
+#checkov:skip=CKV_DOCKER_7:The base is the locally built vendor Manager image pinned by the release matrix.
+#checkov:skip=CKV_DOCKER_3:The Wazuh vendor entrypoint manages service identities at startup.
+#checkov:skip=CKV_DOCKER_2:Indexer and log forwarding are verified by the isolated Wazuh staging harness.
+ARG MANAGER_IMAGE=kasir-wazuh-manager:os-assessment
+FROM amazonlinux:2023@sha256:edd3297df7d444ab9a7896b763d5305d4bab57d2fb3943e831c1713b97d32d9d AS builder
+WORKDIR /src
+RUN dnf -y install git gcc gcc-c++ cmake make flex bison openssl-devel libyaml-devel zlib-devel && dnf clean all
+RUN git init . \
+    && git fetch --depth=1 https://github.com/fluent/fluent-bit.git d83ce705c6abae6526dfdeecbc736aa199eda339 \
+    && git checkout --detach FETCH_HEAD \
+    && test "$(git rev-parse HEAD)" = d83ce705c6abae6526dfdeecbc736aa199eda339
+RUN git init lib/zstd-1.6.0 \
+    && git -C lib/zstd-1.6.0 fetch --depth=1 https://github.com/facebook/zstd.git 916e8e70b33317d469a41ee837e47317807815c8 \
+    && git -C lib/zstd-1.6.0 checkout --detach FETCH_HEAD \
+    && test "$(git -C lib/zstd-1.6.0 rev-parse HEAD)" = 916e8e70b33317d469a41ee837e47317807815c8 \
+    && path_files="$(git grep -l 'lib/zstd-1.5.7' -- '*.cmake' CMakeLists.txt)" \
+    && printf '%s\n' "$path_files" | xargs -r sed -i 's|lib/zstd-1\.5\.7|lib/zstd-1.6.0|g' \
+    && grep -Eq '^#define[[:space:]]+ZSTD_VERSION_MINOR[[:space:]]+6([[:space:]]|$)' lib/zstd-1.6.0/lib/zstd.h
+
+RUN disabled="$(sed -nE 's/.*(FLB_(IN|OUT|FILTER|PROCESSOR|CUSTOM)_[A-Z0-9_]+).*/\1/p' cmake/plugins_options.cmake | sort -u | sed -E '/^FLB_IN_(TAIL|STORAGE_BACKLOG)$|^FLB_OUT_OPENSEARCH$/d; s/^/-D/; s/$/=Off/' | tr '\n' ' ')" \
+    && cmake -S . -B /build -DCMAKE_BUILD_TYPE=Release $disabled \
+      -DFLB_SHARED_LIB=Off -DFLB_EXAMPLES=Off -DFLB_WASM=Off -DFLB_LUAJIT=Off -DFLB_JEMALLOC=Off \
+      -DFLB_CUSTOM_CALYPTIA=Off -DFLB_HTTP_SERVER=On -DFLB_AWS=On -DFLB_KAFKA=Off -DFLB_SQLDB=On -DFLB_TLS=On -DFLB_IN_TAIL=On -DFLB_OUT_OPENSEARCH=On \
+    && cmake --build /build --target fluent-bit-bin --parallel 2 \
+    && /build/bin/fluent-bit --version \
+    && ldd /build/bin/fluent-bit
+
+FROM ${MANAGER_IMAGE}
+COPY --from=builder /build/bin/fluent-bit /usr/local/bin/fluent-bit
+RUN set -eu; \
+    mkdir -p /etc/wazuh-shipper /etc/services.d/kasir-fluent-bit; \
+    curl --proto '=https' --max-time 60 -fsSL \
+        https://raw.githubusercontent.com/wazuh/wazuh/bed556db3f4f535cb3a585f3d9e7f35a6acf0f58/extensions/elasticsearch/7.x/wazuh-template.json \
+        -o /etc/wazuh-shipper/wazuh-template.json; \
+    echo 'b2d182f49cc68957849e77fd2d79528fd2273ebaec1106c9661c9e320577a089  /etc/wazuh-shipper/wazuh-template.json' | sha256sum -c -; \
+    chmod 0600 /etc/wazuh-shipper/wazuh-template.json; \
+    for kind in alerts archives; do \
+        install -m 0600 "/usr/share/filebeat/module/wazuh/$kind/ingest/pipeline.json" "/etc/wazuh-shipper/$kind.json"; \
+    done; \
+    rpm -e filebeat; \
+    rm -rf -- /etc/services.d/filebeat /usr/share/filebeat; \
+    /var/ossec/framework/python/bin/python3 -m pip uninstall -y pip; \
+    rm -- /etc/cont-init.d/1-config-filebeat; \
+    printf '%s\n' '#!/usr/bin/with-contenv sh' 'exec /var/ossec/framework/python/bin/python3 /etc/wazuh-shipper/run.py' > /etc/services.d/kasir-fluent-bit/run; \
+    chmod 0755 /etc/services.d/kasir-fluent-bit/run; \
+    ! command -v filebeat; \
+    test ! -e /usr/share/filebeat/bin/filebeat; \
+    /usr/local/bin/fluent-bit --version
+COPY manager-fluent-bit.conf /etc/wazuh-shipper/fluent-bit.conf
+COPY manager-shipper.py /etc/wazuh-shipper/run.py

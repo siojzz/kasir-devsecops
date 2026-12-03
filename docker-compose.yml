@@ -1,0 +1,320 @@
+
+services:
+  # PostgreSQL database
+  db:
+    image: postgres:18
+    container_name: kasir-db
+    restart: unless-stopped
+
+    # POSTGRESQL LOGGING - WAZUH SIEM
+    command:
+      - postgres
+      - -c
+      - log_destination=stderr
+      - -c
+      - logging_collector=off
+      - -c
+      - log_connections=on
+      - -c
+      - log_disconnections=on
+      - -c
+      - "log_line_prefix=%m [%p] user=%u db=%d app=%a client=%h "
+
+    logging:
+      driver: syslog
+      options:
+        syslog-address: "udp://172.18.0.2:514"
+        syslog-format: "rfc3164"
+        tag: "kasir-postgres"
+        mode: "non-blocking"
+        max-buffer-size: "4m"
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB belum diatur}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER belum diatur}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD belum diatur}
+
+    volumes:
+      - postgres_data:/var/lib/postgresql
+
+    networks:
+      - database_net
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+    read_only: true
+
+    cap_drop:
+      - ALL
+
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+
+    security_opt:
+      - no-new-privileges:true
+
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+      - /var/run/postgresql:rw,noexec,nosuid,nodev,size=16m,mode=3775,uid=999,gid=999
+
+
+  # Menjalankan migrasi database
+  migrate:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: kasir-backend:local
+    container_name: kasir-migrate
+    command: ["scripts/migrate.js"]
+
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    networks:
+      - database_net
+
+    restart: "no"
+
+
+  # Membuat role khusus backend
+  setup-runtime:
+    image: kasir-postgres:18.7-alpine-hardened
+    container_name: kasir-setup-runtime
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      RUNTIME_DB_PASSWORD: ${RUNTIME_DB_PASSWORD}
+
+    volumes:
+      - ./database/scripts/setup-runtime-role.sql:/scripts/setup-runtime-role.sql:ro
+      - ./database/scripts/set-runtime-password.sql:/scripts/set-runtime-password.sql:ro
+
+    command:
+      - sh
+      - -c
+      - |
+        psql -v ON_ERROR_STOP=1 \
+          -h db -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" \
+          -f /scripts/setup-runtime-role.sql &&
+        psql -v ON_ERROR_STOP=1 \
+          -h db -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" \
+          -v runtime_password="$$RUNTIME_DB_PASSWORD" \
+          -f /scripts/set-runtime-password.sql
+
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+    networks:
+      - database_net
+
+    restart: "no"
+
+
+  # Backend Node.js
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: kasir-backend:local
+    container_name: kasir-backend
+    restart: unless-stopped
+
+    # CENTRALIZED LOGGING - WAZUH SIEM
+    logging:
+      driver: syslog
+      options:
+        syslog-address: "udp://172.18.0.2:514"
+        syslog-format: "rfc3164"
+        tag: "kasir-backend"
+        mode: "non-blocking"
+        max-buffer-size: "4m"
+
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      TRUST_PROXY: "1"
+      DATABASE_URL: postgresql://kasir_runtime:${RUNTIME_DB_PASSWORD}@db:5432/${POSTGRES_DB}
+      CSRF_SECRET: ${CSRF_SECRET}
+
+    expose:
+      - "3000"
+
+    depends_on:
+      setup-runtime:
+        condition: service_completed_successfully
+
+    networks:
+      - app_net
+      - database_net
+
+    healthcheck:
+      test: ["CMD", "/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+
+    read_only: true
+
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true
+
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+
+
+  # SURICATA RULE INITIALIZATION - ET OPEN + LOCAL RULES
+  suricata-rules-init:
+    build:
+      context: .
+      dockerfile: ops/docker/Dockerfile.suricata-hardened
+    image: kasir-suricata:hardened
+    container_name: kasir-suricata-rules-init
+    restart: "no"
+
+    command:
+      - suricata-update
+      - --local
+      - /etc/suricata/local.rules
+
+    volumes:
+      - suricata_data:/var/lib/suricata
+      - ./suricata/local.rules:/etc/suricata/local.rules:ro
+
+    networks:
+      - app_net
+
+
+  # SURICATA IDS - PERMANENT NETWORK SENSOR
+  # eth0 = app_net
+  # eth1 = database_net
+  suricata:
+    image: kasir-suricata:hardened
+    container_name: kasir-suricata
+    restart: unless-stopped
+
+    depends_on:
+      backend:
+        condition: service_healthy
+      suricata-rules-init:
+        condition: service_completed_successfully
+
+    network_mode: "service:backend"
+
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_NICE
+
+    security_opt:
+      - no-new-privileges:true
+
+    volumes:
+      # EVE JSON shared with Wazuh
+      - suricata_logs:/var/log/suricata
+
+      # Persistent ET Open rules
+      - suricata_data:/var/lib/suricata
+
+    command:
+      - -i
+      - eth0
+      - -i
+      - eth1
+
+
+  # Frontend React + NGINX non-root
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: kasir-frontend:local
+    container_name: kasir-frontend
+    restart: unless-stopped
+
+    # CENTRALIZED LOGGING - WAZUH SIEM
+    logging:
+      driver: syslog
+      options:
+        syslog-address: "udp://172.18.0.2:514"
+        syslog-format: "rfc3164"
+        tag: "kasir-nginx"
+        mode: "non-blocking"
+        max-buffer-size: "4m"
+
+    # NETWORK SECURITY - LOCALHOST ONLY
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:18443:8443"
+
+    volumes:
+      - type: bind
+        source: ./nginx/certs/staging.pem
+        target: /etc/nginx/certs/staging.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./nginx/certs/staging-key.pem
+        target: /etc/nginx/certs/staging-key.pem
+        read_only: true
+        bind:
+          create_host_path: false
+
+    depends_on:
+      backend:
+        condition: service_healthy
+
+    networks:
+      - app_net
+
+    read_only: true
+
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true
+
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+
+
+volumes:
+  postgres_data:
+
+  # Existing Suricata volume shared with Wazuh
+  suricata_logs:
+    external: true
+    name: suricata-test-logs
+
+  # Persistent Suricata rules and runtime data
+  suricata_data:
+    name: kasir-suricata-data
+
+
+networks:
+  app_net:
+    driver: bridge
+
+  database_net:
+    driver: bridge
+    internal: true

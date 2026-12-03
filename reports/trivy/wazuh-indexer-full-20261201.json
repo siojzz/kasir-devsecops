@@ -1,0 +1,1077 @@
+{
+  "imageId": "sha256:96ea62f6b910134bce9e34e74e4b7431bbcb42982e2466b1bf84bf21888f4103",
+  "high": 95,
+  "critical": 12,
+  "findings": [
+    {
+      "severity": "CRITICAL",
+      "id": "CVE-2026-75595",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/modules/transport-netty4/netty-handler-4.1.135.Final.jar",
+      "package": "io.netty:netty-handler",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.17.Final, 4.1.137.Final"
+    },
+    {
+      "severity": "CRITICAL",
+      "id": "CVE-2026-75595",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/performance-analyzer-rca/lib/netty-handler-4.1.135.Final.jar",
+      "package": "io.netty:netty-handler",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.17.Final, 4.1.137.Final"
+    },
+    {
+      "severity": "CRITICAL",
+      "id": "CVE-2026-75595",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-ml/netty-handler-4.1.135.Final.jar",
+      "package": "io.netty:netty-handler",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.17.Final, 4.1.137.Final"
+    },
+    {
+      "severity": "CRITICAL",
+      "id": "CVE-2026-75595",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-performance-analyzer/netty-handler-4.1.135.Final.jar",
+      "package": "io.netty:netty-handler",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.17.Final, 4.1.137.Final"
+    },
+    {
+      "severity": "CRITICAL",
+      "id": "CVE-2026-75595",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-security/netty-handler-4.1.135.Final.jar",
+      "package": "io.netty:netty-handler",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.17.Final, 4.1.137.Final"
+    },
+    {
+      "severity": "CRITICAL",
+      "id": "CVE-2026-8763",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/lib/tools/plugin-cli/bc-fips-2.1.2.jar",
+      "package": "org.bouncycastle:bc-fips",
+      "installed": "2.1.2",
+      "fixed": "1.0.2.7, 2.0.2, 2.1.3"
+    },
+    {
+      "severity": "CRITICAL",
+      "id": "CVE-2026-8763",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-ml/bc-fips-2.1.2.jar",
+      "package": "org.bouncycastle:bc-fips",
+      "installed": "2.1.2",
+      "fixed": "1.0.2.7, 2.0.2, 2.1.3"
+    },
+    {
+      "severity": "CRITICAL",
+      "id": "CVE-2025-14813",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/performance-analyzer-rca/lib/bcprov-jdk15to18-1.79.jar",
+      "package": "org.bouncycastle:bcprov-jdk15to18",
+      "installed": "1.79",
+      "fixed": "1.84"
+    },
+    {
+      "severity": "CRITICAL",
+      "id": "CVE-2026-8763",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/performance-analyzer-rca/lib/bcprov-jdk15to18-1.79.jar",
+      "package": "org.bouncycastle:bcprov-jdk15to18",
+      "installed": "1.79",
+      "fixed": "1.85"
+    },
+    {
+      "severity": "CRITICAL",
+      "id": "CVE-2026-8763",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-performance-analyzer/bcprov-jdk15to18-1.84.jar",
+      "package": "org.bouncycastle:bcprov-jdk15to18",
+      "installed": "1.84",
+      "fixed": "1.85"
+    },
+    {
+      "severity": "CRITICAL",
+      "id": "CVE-2026-8763",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-security/bcprov-jdk18on-1.84.jar",
+      "package": "org.bouncycastle:bcprov-jdk18on",
+      "installed": "1.84",
+      "fixed": "1.85"
+    },
+    {
+      "severity": "CRITICAL",
+      "id": "CVE-2026-8763",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-sql/bcprov-jdk18on-1.84.jar",
+      "package": "org.bouncycastle:bcprov-jdk18on",
+      "installed": "1.84",
+      "fixed": "1.85"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-106451",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-security/lz4-java-1.10.1.jar",
+      "package": "at.yawk.lz4:lz4-java",
+      "installed": "1.10.1",
+      "fixed": "1.11.4"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-89407",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/lib/jackson-core-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-core",
+      "installed": "2.18.8",
+      "fixed": "2.18.11, 2.21.7, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-89407",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/lib/tools/upgrade-cli/jackson-core-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-core",
+      "installed": "2.18.8",
+      "fixed": "2.18.11, 2.21.7, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-89407",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/performance-analyzer-rca/lib/jackson-core-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-core",
+      "installed": "2.18.8",
+      "fixed": "2.18.11, 2.21.7, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-89425",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/lib/jackson-core-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-core",
+      "installed": "2.18.8",
+      "fixed": "2.21.7, 2.22.3, 2.18.11"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-89425",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/lib/tools/upgrade-cli/jackson-core-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-core",
+      "installed": "2.18.8",
+      "fixed": "2.21.7, 2.22.3, 2.18.11"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-89425",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/performance-analyzer-rca/lib/jackson-core-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-core",
+      "installed": "2.18.8",
+      "fixed": "2.21.7, 2.22.3, 2.18.11"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-54512",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-observability/jackson-databind-2.14.1.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.14.1",
+      "fixed": "2.18.8, 3.1.4, 2.21.4"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-54512",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-reports-scheduler/jackson-databind-2.14.1.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.14.1",
+      "fixed": "2.18.8, 3.1.4, 2.21.4"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-54512",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-anomaly-detection/jackson-databind-2.18.2.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.2",
+      "fixed": "2.18.8, 3.1.4, 2.21.4"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-54513",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-observability/jackson-databind-2.14.1.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.14.1",
+      "fixed": "2.18.8, 2.21.4, 3.1.4"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-54513",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-reports-scheduler/jackson-databind-2.14.1.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.14.1",
+      "fixed": "2.18.8, 2.21.4, 3.1.4"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-54513",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-anomaly-detection/jackson-databind-2.18.2.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.2",
+      "fixed": "2.18.8, 2.21.4, 3.1.4"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-68497",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-observability/jackson-databind-2.14.1.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.14.1",
+      "fixed": "2.18.10, 2.21.6, 2.22.2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-68497",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-reports-scheduler/jackson-databind-2.14.1.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.14.1",
+      "fixed": "2.18.10, 2.21.6, 2.22.2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-68497",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-anomaly-detection/jackson-databind-2.18.2.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.2",
+      "fixed": "2.18.10, 2.21.6, 2.22.2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-68497",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/lib/tools/upgrade-cli/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.18.10, 2.21.6, 2.22.2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-68497",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/modules/ingest-geoip/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.18.10, 2.21.6, 2.22.2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-68497",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/performance-analyzer-rca/lib/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.18.10, 2.21.6, 2.22.2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-68497",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-ml/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.18.10, 2.21.6, 2.22.2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-68497",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-neural-search/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.18.10, 2.21.6, 2.22.2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-68497",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-notifications-core/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.18.10, 2.21.6, 2.22.2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-68497",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-performance-analyzer/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.18.10, 2.21.6, 2.22.2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-68497",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-security/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.18.10, 2.21.6, 2.22.2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-68497",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-sql/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.18.10, 2.21.6, 2.22.2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91776",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-observability/jackson-databind-2.14.1.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.14.1",
+      "fixed": "2.18.11, 2.21.7, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91776",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-reports-scheduler/jackson-databind-2.14.1.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.14.1",
+      "fixed": "2.18.11, 2.21.7, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91776",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-anomaly-detection/jackson-databind-2.18.2.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.2",
+      "fixed": "2.18.11, 2.21.7, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91776",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/lib/tools/upgrade-cli/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.18.11, 2.21.7, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91776",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/modules/ingest-geoip/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.18.11, 2.21.7, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91776",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/performance-analyzer-rca/lib/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.18.11, 2.21.7, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91776",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-ml/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.18.11, 2.21.7, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91776",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-neural-search/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.18.11, 2.21.7, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91776",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-notifications-core/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.18.11, 2.21.7, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91776",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-performance-analyzer/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.18.11, 2.21.7, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91776",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-security/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.18.11, 2.21.7, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91776",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-sql/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.18.11, 2.21.7, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91777",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-observability/jackson-databind-2.14.1.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.14.1",
+      "fixed": "2.21.7, 2.18.11, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91777",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-reports-scheduler/jackson-databind-2.14.1.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.14.1",
+      "fixed": "2.21.7, 2.18.11, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91777",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-anomaly-detection/jackson-databind-2.18.2.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.2",
+      "fixed": "2.21.7, 2.18.11, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91777",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/lib/tools/upgrade-cli/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.21.7, 2.18.11, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91777",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/modules/ingest-geoip/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.21.7, 2.18.11, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91777",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/performance-analyzer-rca/lib/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.21.7, 2.18.11, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91777",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-ml/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.21.7, 2.18.11, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91777",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-neural-search/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.21.7, 2.18.11, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91777",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-notifications-core/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.21.7, 2.18.11, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91777",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-performance-analyzer/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.21.7, 2.18.11, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91777",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-security/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.21.7, 2.18.11, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-91777",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-sql/jackson-databind-2.18.8.jar",
+      "package": "com.fasterxml.jackson.core:jackson-databind",
+      "installed": "2.18.8",
+      "fixed": "2.21.7, 2.18.11, 2.22.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-102554",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-job-scheduler/guava-32.1.3-jre.jar",
+      "package": "com.google.guava:guava",
+      "installed": "32.1.3-jre",
+      "fixed": "33.7.2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-102554",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-knn/guava-32.1.3-jre.jar",
+      "package": "com.google.guava:guava",
+      "installed": "32.1.3-jre",
+      "fixed": "33.7.2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-102554",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/performance-analyzer-rca/lib/guava-33.2.1-jre.jar",
+      "package": "com.google.guava:guava",
+      "installed": "33.2.1-jre",
+      "fixed": "33.7.2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-102554",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-performance-analyzer/guava-33.2.1-jre.jar",
+      "package": "com.google.guava:guava",
+      "installed": "33.2.1-jre",
+      "fixed": "33.7.2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-102554",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-security/guava-33.4.0-jre.jar",
+      "package": "com.google.guava:guava",
+      "installed": "33.4.0-jre",
+      "fixed": "33.7.2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-59901",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/modules/transport-netty4/netty-codec-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec",
+      "installed": "4.1.135.Final",
+      "fixed": "4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-59901",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/performance-analyzer-rca/lib/netty-codec-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec",
+      "installed": "4.1.135.Final",
+      "fixed": "4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-59901",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-ml/netty-codec-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec",
+      "installed": "4.1.135.Final",
+      "fixed": "4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-59901",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-performance-analyzer/netty-codec-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec",
+      "installed": "4.1.135.Final",
+      "fixed": "4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-59901",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-security/netty-codec-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec",
+      "installed": "4.1.135.Final",
+      "fixed": "4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-55831",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/modules/transport-netty4/netty-codec-http-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec-http",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.16.Final, 4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-55831",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/performance-analyzer-rca/lib/netty-codec-http-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec-http",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.16.Final, 4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-55831",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-ml/netty-codec-http-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec-http",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.16.Final, 4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-55831",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-performance-analyzer/netty-codec-http-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec-http",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.16.Final, 4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-55831",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-security/netty-codec-http-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec-http",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.16.Final, 4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-55833",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/modules/transport-netty4/netty-codec-http-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec-http",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.16.Final, 4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-55833",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/performance-analyzer-rca/lib/netty-codec-http-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec-http",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.16.Final, 4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-55833",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-ml/netty-codec-http-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec-http",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.16.Final, 4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-55833",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-performance-analyzer/netty-codec-http-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec-http",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.16.Final, 4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-55833",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-security/netty-codec-http-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec-http",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.16.Final, 4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-56745",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/modules/transport-netty4/netty-codec-http-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec-http",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.16.Final, 4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-56745",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/performance-analyzer-rca/lib/netty-codec-http-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec-http",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.16.Final, 4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-56745",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-ml/netty-codec-http-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec-http",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.16.Final, 4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-56745",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-performance-analyzer/netty-codec-http-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec-http",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.16.Final, 4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-56745",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-security/netty-codec-http-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec-http",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.16.Final, 4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-56819",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/performance-analyzer-rca/lib/netty-codec-http2-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec-http2",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.16.Final, 4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-56819",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-ml/netty-codec-http2-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec-http2",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.16.Final, 4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-56819",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-performance-analyzer/netty-codec-http2-4.1.135.Final.jar",
+      "package": "io.netty:netty-codec-http2",
+      "installed": "4.1.135.Final",
+      "fixed": "4.2.16.Final, 4.1.136.Final"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-54399",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-ml/httpcore5-5.3.1.jar",
+      "package": "org.apache.httpcomponents.core5:httpcore5",
+      "installed": "5.3.1",
+      "fixed": "5.4.3, 5.5-beta2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-54428",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-ml/httpcore5-h2-5.3.1.jar",
+      "package": "org.apache.httpcomponents.core5:httpcore5-h2",
+      "installed": "5.3.1",
+      "fixed": "5.4.3, 5.5-beta2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-13505",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/lib/tools/plugin-cli/bc-fips-2.1.2.jar",
+      "package": "org.bouncycastle:bc-fips",
+      "installed": "2.1.2",
+      "fixed": "1.0.2.7, 2.0.2, 2.1.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-13505",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-ml/bc-fips-2.1.2.jar",
+      "package": "org.bouncycastle:bc-fips",
+      "installed": "2.1.2",
+      "fixed": "1.0.2.7, 2.0.2, 2.1.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-13506",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/lib/tools/plugin-cli/bc-fips-2.1.2.jar",
+      "package": "org.bouncycastle:bc-fips",
+      "installed": "2.1.2",
+      "fixed": "1.0.2.7, 2.0.2, 2.1.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-13506",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-ml/bc-fips-2.1.2.jar",
+      "package": "org.bouncycastle:bc-fips",
+      "installed": "2.1.2",
+      "fixed": "1.0.2.7, 2.0.2, 2.1.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-8798",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/lib/tools/plugin-cli/bc-fips-2.1.2.jar",
+      "package": "org.bouncycastle:bc-fips",
+      "installed": "2.1.2",
+      "fixed": "2.1.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-8798",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-ml/bc-fips-2.1.2.jar",
+      "package": "org.bouncycastle:bc-fips",
+      "installed": "2.1.2",
+      "fixed": "2.1.3"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-13506",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/performance-analyzer-rca/lib/bcprov-jdk15to18-1.79.jar",
+      "package": "org.bouncycastle:bcprov-jdk15to18",
+      "installed": "1.79",
+      "fixed": "1.85"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-13506",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-performance-analyzer/bcprov-jdk15to18-1.84.jar",
+      "package": "org.bouncycastle:bcprov-jdk15to18",
+      "installed": "1.84",
+      "fixed": "1.85"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-5598",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/performance-analyzer-rca/lib/bcprov-jdk15to18-1.79.jar",
+      "package": "org.bouncycastle:bcprov-jdk15to18",
+      "installed": "1.79",
+      "fixed": "1.80.2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-13506",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-security/bcprov-jdk18on-1.84.jar",
+      "package": "org.bouncycastle:bcprov-jdk18on",
+      "installed": "1.84",
+      "fixed": "1.85"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-13506",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-sql/bcprov-jdk18on-1.84.jar",
+      "package": "org.bouncycastle:bcprov-jdk18on",
+      "installed": "1.84",
+      "fixed": "1.85"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-77422",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-ml/jline-builtins-3.27.1.jar",
+      "package": "org.jline:jline-builtins",
+      "installed": "3.27.1",
+      "fixed": "4.3.1, 3.30.15"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-77423",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-ml/jline-builtins-3.27.1.jar",
+      "package": "org.jline:jline-builtins",
+      "installed": "3.27.1",
+      "fixed": "3.30.15, 4.3.1"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-75140",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-reports-scheduler/jsoup-1.15.3.jar",
+      "package": "org.jsoup:jsoup",
+      "installed": "1.15.3",
+      "fixed": "1.23.2"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-108106",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-security/snappy-java-1.1.10.7.jar",
+      "package": "org.xerial.snappy:snappy-java",
+      "installed": "1.1.10.7",
+      "fixed": "1.1.10.9"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2026-93451",
+      "target": "Java",
+      "type": "jar",
+      "path": "usr/share/wazuh-indexer/plugins/opensearch-security/snappy-java-1.1.10.7.jar",
+      "package": "org.xerial.snappy:snappy-java",
+      "installed": "1.1.10.7",
+      "fixed": "1.1.10.9"
+    }
+  ]
+}

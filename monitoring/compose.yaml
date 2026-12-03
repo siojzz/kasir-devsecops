@@ -1,0 +1,205 @@
+
+name: kasir-monitoring
+
+services:
+  # PROMETHEUS - METRICS COLLECTION
+  prometheus:
+    image: kasir-prometheus:patched
+    build:
+      context: .
+      dockerfile: Dockerfile.prometheus-tools
+      args:
+        SOURCE_REPO: prometheus
+        SOURCE_COMMIT: e2e28adeee2c5883d000fc82aca6008cfbf7e96d
+        MODULE_TAG: v0.316.0
+        SERVICE: prometheus
+        SECONDARY: promtool
+        VERSION: 3.16.0
+        RUNTIME_IMAGE: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+        UI_SHA256: 000a45231f6dd22a5703218aad3ee11da125c8a44d1824a27670416c07531001
+        UI_DIR: web/ui
+        BUILD_TAGS: builtinassets
+        METRICS_PORT: "9090"
+    container_name: kasir-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+      - --web.listen-address=0.0.0.0:9090
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/rules:/etc/prometheus/rules:ro
+      - prometheus_data:/prometheus
+    networks:
+      - monitoring_net
+    depends_on:
+      - pushgateway
+      - blackbox-exporter
+      - alertmanager
+
+  # GRAFANA - MONITORING DASHBOARD
+  grafana:
+    image: kasir-grafana:patched
+    build:
+      context: .
+      dockerfile: Dockerfile.grafana
+    container_name: kasir-grafana
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?GRAFANA_ADMIN_USER belum diatur}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD belum diatur}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_HTTP_ADDR: "0.0.0.0"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks:
+      - monitoring_net
+    depends_on:
+      - prometheus
+
+  # PUSHGATEWAY - DOCKER METRICS RECEIVER
+  pushgateway:
+    image: kasir-pushgateway:patched
+    build:
+      context: .
+      dockerfile: Dockerfile.prometheus-tools
+      args:
+        SOURCE_REPO: pushgateway
+        SOURCE_COMMIT: 3e29338978f3046ba1a602d6cca520121ab91112
+        SERVICE: pushgateway
+        VERSION: 1.11.4
+        RUNTIME_IMAGE: prom/pushgateway:v1.11.4@sha256:91a56b89b97dd8a5e1e4fa8b5bbbd86dd57a87a2a3cee3a3ce3368b40ef158ef
+        METRICS_PORT: "9091"
+    container_name: kasir-pushgateway
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9091:9091"
+    networks:
+      - monitoring_net
+
+  # BLACKBOX EXPORTER - HTTP AND TCP HEALTH CHECK
+  blackbox-exporter:
+    image: kasir-blackbox-exporter:patched
+    build:
+      context: .
+      dockerfile: Dockerfile.prometheus-tools
+      args:
+        SOURCE_REPO: blackbox_exporter
+        SOURCE_COMMIT: ad91668339ca265f460c23fc422a27ba6d788db9
+        SERVICE: blackbox_exporter
+        VERSION: 0.29.1
+        RUNTIME_IMAGE: prom/blackbox-exporter:v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13
+        METRICS_PORT: "9115"
+    container_name: kasir-blackbox-exporter
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/blackbox_exporter/config.yml
+      - --web.listen-address=:9115
+    volumes:
+      - ./blackbox/config.yml:/etc/blackbox_exporter/config.yml:ro
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=8m
+    networks:
+      - monitoring_net
+      - app_net
+      - database_net
+
+  # WEBHOOK - PROMETHEUS ALERT TO WAZUH
+  alert-webhook:
+    build:
+      context: ./webhook-bridge
+      dockerfile: Dockerfile
+    image: kasir-monitoring-alert-webhook:local
+    container_name: kasir-alert-webhook
+    restart: unless-stopped
+    logging:
+      driver: syslog
+      options:
+        syslog-address: "udp://172.18.0.2:514"
+        syslog-format: "rfc3164"
+        tag: "kasir-prom-alert"
+        mode: "non-blocking"
+        max-buffer-size: "4m"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=8m
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9876/health',timeout=2)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - monitoring_net
+
+  # ALERTMANAGER - ALERT ROUTING
+  alertmanager:
+    image: kasir-alertmanager:patched
+    build:
+      context: .
+      dockerfile: Dockerfile.prometheus-tools
+      args:
+        SOURCE_REPO: alertmanager
+        SOURCE_COMMIT: cc2a702d3833dcdb115465827b2820cdef8a0a38
+        MODULE_TAG: v0.35.1
+        SERVICE: alertmanager
+        SECONDARY: amtool
+        VERSION: 0.35.1
+        RUNTIME_IMAGE: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+        UI_SHA256: c1d5fc13bcfe8acac52993ce77378f60507c04a933182feb99524f948d6b1dd4
+        UI_DIR: ui/app
+        BUILD_TAGS: ""
+        METRICS_PORT: "9093"
+    container_name: kasir-alertmanager
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.listen-address=0.0.0.0:9093
+    ports:
+      - "127.0.0.1:9093:9093"
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    depends_on:
+      alert-webhook:
+        condition: service_healthy
+    networks:
+      - monitoring_net
+
+volumes:
+  prometheus_data:
+  grafana_data:
+  alertmanager_data:
+
+networks:
+  monitoring_net:
+    driver: bridge
+
+  app_net:
+    external: true
+    name: kasir-devsecops-terbaru_app_net
+
+  database_net:
+    external: true
+    name: kasir-devsecops-terbaru_database_net

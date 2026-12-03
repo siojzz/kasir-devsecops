@@ -1,0 +1,4 @@
+**
+!build-grafana.sh
+!grafana-openfga-level.go
+!.grafana-ci-bin

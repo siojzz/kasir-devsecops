@@ -1,0 +1,18 @@
+diff --git a/filebeat/input/mqtt/client_mocked.go b/filebeat/input/mqtt/client_mocked.go
+--- a/filebeat/input/mqtt/client_mocked.go
++++ b/filebeat/input/mqtt/client_mocked.go
+@@ -101,6 +101,14 @@ func (m *mockedToken) WaitTimeout(time.Duration) bool {
+ 	return m.timeout
+ }
+ 
++func (m *mockedToken) Done() <-chan struct{} {
++	done := make(chan struct{})
++	if m.WaitTimeout(0) {
++		close(done)
++	}
++	return done
++}
++
+ func (m *mockedToken) Error() error {
+ 	return nil
+ }
