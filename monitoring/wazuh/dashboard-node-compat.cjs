@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
 
 if (process.argv[2] === 'prepare-packages') {
@@ -123,3 +124,25 @@ for (const [file, input] of [
   })
   assert.equal(csv, 'Nama;Status\nAyu;ok')
 }
+
+async function verifyArchive() {
+  const tar = dashboardRequire('tar')
+  const testDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'wazuh-dashboard-tar-'))
+  try {
+    const archive = path.join(testDirectory, 'smoke.tar')
+    const destination = path.join(testDirectory, 'extracted')
+    fs.mkdirSync(destination)
+    fs.writeFileSync(path.join(testDirectory, 'fixture.txt'), 'Dashboard archive smoke test')
+    await tar.create({ cwd: testDirectory, file: archive }, ['fixture.txt'])
+    assert.equal(typeof tar.list, 'function')
+    await tar.extract({ cwd: destination, file: archive })
+    assert.equal(fs.readFileSync(path.join(destination, 'fixture.txt'), 'utf8'), 'Dashboard archive smoke test')
+  } finally {
+    fs.rmSync(testDirectory, { recursive: true, force: true })
+  }
+}
+
+verifyArchive().catch((error) => {
+  console.error(error)
+  process.exitCode = 1
+})

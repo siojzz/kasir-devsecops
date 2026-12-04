@@ -1,0 +1,100 @@
+{
+  "scanner": "Trivy 0.77.0",
+  "scope": "Local scan of release image digests, with rebuilt Dashboard and Suricata candidates",
+  "databaseUpdatedAt": "2026-12-04T07:08:40.772872489Z",
+  "imageCount": 13,
+  "total": 0.0,
+  "results": [
+    {
+      "service": "Alertmanager",
+      "imageId": "sha256:bc1e6954d9c1ad4f9bd6cf48a26016c37e0f617a41a21841233763a2fa609788",
+      "targets": 2,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Backend",
+      "imageId": "sha256:80f8adb531b5afef6ca3643296604f46dc0831c21b2555b7e177519bf8483d50",
+      "targets": 2,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Blackbox",
+      "imageId": "sha256:46afb58d441e72582ca96f3856e4f975fb40b2692d706ea3e0a3b836b6b899e9",
+      "targets": 1,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Dashboard",
+      "imageId": "sha256:49b73774642a0581aa5da879f947617d751f4432cb53c361f2607efb674b8fdb",
+      "targets": 2,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Frontend",
+      "imageId": "sha256:c3e8c6070265ed18f3b3af4549489d3df45cd5766ab741d5d797ddaeb5c12dd8",
+      "targets": 1,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Grafana",
+      "imageId": "sha256:54af3d25fc833aa2fd72d51f1b5a664f337ffd1db60cf3cee8e0f8fd521a1dfa",
+      "targets": 3,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Indexer",
+      "imageId": "sha256:59ec76323a18a018deb2516817500303e6a9a99c20670d552bda7140dd506f88",
+      "targets": 2,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Manager",
+      "imageId": "sha256:04330e05818f296643eac90ea066b915a56910bd8688750a2e41cf5f493d1fdd",
+      "targets": 2,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "PostgreSQL",
+      "imageId": "sha256:2fbc534dac3fe49f8dfe5a1b9fff2be18c63b30de1f1cac6bcd76198fe779ea9",
+      "targets": 1,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Prometheus",
+      "imageId": "sha256:b5e10e25f2760eb6079d9210589ce10bc0ca2b065a430cb6658b22be5e2d87a7",
+      "targets": 2,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Pushgateway",
+      "imageId": "sha256:0f037120eb6054401bedbf00aaf2e3cec5677fdfeeadd6bd6d048facbe7bc544",
+      "targets": 1,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Suricata",
+      "imageId": "sha256:8594bc9bddc815f98392edc0a4290b43ace18b8c711797143539974755f4e73f",
+      "targets": 1,
+      "total": 0,
+      "findings": []
+    },
+    {
+      "service": "Webhook",
+      "imageId": "sha256:874b346ac946da149f908ce725a2a116e109963ea5a43a5d7aaebbc5084fd5dc",
+      "targets": 1,
+      "total": 0,
+      "findings": []
+    }
+  ]
+}
