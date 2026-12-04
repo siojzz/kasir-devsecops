@@ -21,7 +21,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
   sca:
     name: SCA
-    uses: ./.github/workflows/sca.yml
+    uses: ./.github/workflows/dependency-scan.yml
   sast:
     name: SAST
     uses: ./.github/workflows/semgrep.yml
@@ -30,7 +30,7 @@ jobs:
     uses: ./.github/workflows/secret-scan.yml
   trivy:
     name: Trivy
-    uses: ./.github/workflows/container-security.yml
+    uses: ./.github/workflows/trivy.yml
   checkov:
     name: Checkov
     uses: ./.github/workflows/checkov.yml

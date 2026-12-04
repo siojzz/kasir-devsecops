@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - '.github/workflows/container-security.yml'
+      - '.github/workflows/trivy.yml'
 
 permissions:
   contents: read

@@ -1,4 +1,4 @@
-name: SAST - Semgrep
+name: Semgrep - Security Scan
 
 on:
   workflow_call:

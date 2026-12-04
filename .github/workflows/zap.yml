@@ -1,4 +1,4 @@
-name: DAST - OWASP ZAP and Staging
+name: OWASP ZAP - Baseline Scan
 
 on:
   workflow_call:

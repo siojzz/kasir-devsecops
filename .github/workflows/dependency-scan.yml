@@ -10,7 +10,7 @@ on:
         default: false
   push:
     paths:
-      - '.github/workflows/sca.yml'
+      - '.github/workflows/dependency-scan.yml'
 
 permissions:
   contents: read
@@ -41,7 +41,6 @@ jobs:
 
   dependency-check:
     name: OWASP Dependency-Check
-
     if: github.event_name == 'workflow_dispatch' && inputs.owasp_dependency_check
     runs-on: ubuntu-latest
     timeout-minutes: 20

@@ -28,13 +28,13 @@ Buka **Kasir DevSecOps - Required Checks** untuk melihat semua pemeriksaan pada 
 
 | Kategori | Bukti yang ditampilkan |
 |---|---|
-| [Tests - Kasir Application](../.github/workflows/ci.yml) | Tes backend, lint frontend, dan hasil build. |
-| [SCA - Dependency Scan](../.github/workflows/sca.yml) | Audit lockfile npm backend dan frontend. OWASP Dependency-Check tersedia sebagai opsi manual tambahan. |
-| [SAST - Semgrep](../.github/workflows/semgrep.yml) | Hasil Semgrep dan artifact `semgrep-results`. |
-| [Secrets - Gitleaks](../.github/workflows/secret-scan.yml) | Pemeriksaan kredensial pada riwayat Git. |
-| [Container Images - Trivy](../.github/workflows/container-security.yml) | Lima image Kasir pada PR. Tiga belas image Kasir, monitoring, dan Wazuh pada push. Lihat artifact `trivy-*` untuk hasil per image. |
+| [CI - Kasir DevSecOps](../.github/workflows/ci.yml) | Tes backend, lint frontend, dan hasil build. |
+| [SCA - Dependency Scan](../.github/workflows/dependency-scan.yml) | Audit lockfile npm backend dan frontend. OWASP Dependency-Check tersedia sebagai opsi manual tambahan. |
+| [Semgrep - Security Scan](../.github/workflows/semgrep.yml) | Hasil Semgrep dan artifact `semgrep-results`. |
+| [Gitleaks - Secret Scan](../.github/workflows/secret-scan.yml) | Pemeriksaan kredensial pada riwayat Git. |
+| [Container Images - Trivy](../.github/workflows/trivy.yml) | Lima image Kasir pada PR. Tiga belas image Kasir, monitoring, dan Wazuh pada push. Lihat artifact `trivy-*` untuk hasil per image. |
 | [Infrastructure - Checkov](../.github/workflows/checkov.yml) | Pemeriksaan Dockerfile dan playbook Ansible. |
-| [DAST - OWASP ZAP and Staging](../.github/workflows/zap.yml) | ZAP Baseline dan uji runtime, termasuk rollback konfigurasi dan restore pada staging. |
+| [OWASP ZAP - Baseline Scan](../.github/workflows/zap.yml) | ZAP Baseline dan uji runtime, termasuk rollback konfigurasi dan restore pada staging. |
 
 Push kode biasa memakai pipeline gabungan. Workflow kategori juga membuat run tersendiri ketika file workflow kategorinya diubah agar buktinya dapat dibuka langsung dari sidebar. Untuk demo gunakan run yang sudah selesai.
 
