@@ -1,11 +1,11 @@
-name: DevSecOps Security Checks
+name: Container Images - Trivy
 
 on:
-  pull_request:
-  push:
-    branches: ['**']
-    tags: ['v*']
+  workflow_call:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/container-security.yml'
 
 permissions:
   contents: read
@@ -13,61 +13,7 @@ permissions:
 env:
   TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
 
-concurrency:
-  group: security-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  source:
-    name: Tests, SCA, SAST and secrets
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: |
-            backend/package-lock.json
-            frontend/package-lock.json
-      - name: Backend tests
-        working-directory: backend
-        run: |
-          npm ci
-          npm test
-      - name: Frontend lint and build
-        working-directory: frontend
-        if: ${{ !cancelled() }}
-        run: |
-          npm ci
-          npm run lint
-          npm run build
-      - name: Audit both npm lockfiles
-        if: ${{ !cancelled() }}
-        run: |
-          status=0
-          npm --prefix backend audit --audit-level=high || status=1
-          npm --prefix frontend audit --audit-level=high || status=1
-          exit "$status"
-      - name: Semgrep application security
-        if: ${{ !cancelled() }}
-        run: |
-          docker run --rm -v "$PWD:/src:ro" -w /src \
-            semgrep/semgrep@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1 \
-            semgrep scan --config p/javascript --config p/typescript \
-            --config p/owasp-top-ten --metrics off --error backend/src frontend/src
-      - name: Secret scan including Git history
-        if: ${{ !cancelled() }}
-        run: |
-          docker run --rm -v "$PWD:/repo:ro" \
-            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
-            ghcr.io/gitleaks/gitleaks@sha256:691af3c7c5a48b16f187ce3446d5f194838f91238f27270ed36eef6359a574d9 \
-            git --log-opts="--all" --redact=100 /repo
-
   image:
     name: Image gate (${{ matrix.service }})
     runs-on: ubuntu-latest
@@ -209,55 +155,6 @@ jobs:
             trivy-high-critical.json
           retention-days: 14
 
-  wazuh_candidate:
-    name: Wazuh Manager candidate assessment
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-      - name: Build the Wazuh candidate
-        run: |
-          docker build --pull -f monitoring/wazuh/Dockerfile.manager-candidate \
-            -t kasir-wazuh-manager:security-candidate monitoring/wazuh
-      - name: Smoke test with no network or deployment volumes
-        run: |
-          docker run --detach --rm --network none --memory 768m --cpus 1 \
-            --name wazuh-candidate-smoke kasir-wazuh-manager:security-candidate
-          trap 'docker stop --time 4 wazuh-candidate-smoke >/dev/null 2>&1 || true' EXIT
-          for ((attempt = 0; attempt < 12; attempt++)); do
-            if docker exec wazuh-candidate-smoke /var/ossec/bin/wazuh-control status \
-                | grep -F 'wazuh-analysisd is running'; then
-              break
-            fi
-            sleep 4
-          done
-          docker exec wazuh-candidate-smoke /var/ossec/bin/wazuh-control status \
-            | grep -F 'wazuh-analysisd is running'
-          docker exec wazuh-candidate-smoke timeout 20 /var/ossec/bin/wazuh-analysisd -t
-          docker exec wazuh-candidate-smoke /var/ossec/framework/python/bin/python3 -m pip check
-      - name: Scan and enforce candidate policy
-        if: ${{ !cancelled() }}
-        run: |
-          id="$(docker image inspect --format '{{.Id}}' kasir-wazuh-manager:security-candidate)"
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
-            --timeout 12m --format json "$id" > trivy.json
-          node ops/report-trivy-release.cjs trivy.json "$id"
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
-        with:
-          name: trivy-wazuh-manager-candidate
-          path: |
-            trivy.json
-            trivy-high-critical.json
-          retention-days: 14
-
   wazuh_os_candidate:
     name: Wazuh release image (${{ matrix.role }} ${{ matrix.version }})
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -330,57 +227,3 @@ jobs:
             trivy.json
             trivy-high-critical.json
           retention-days: 14
-
-  checkov:
-    name: IaC static analysis
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Scan Dockerfiles and Ansible
-        run: |
-          docker run --rm -v "$PWD:/project:ro" \
-            bridgecrew/checkov@sha256:2df9b825a73bf4d09f0ab0d71b12844801454c3c35430162e7e2cf0e60e34e40 \
-            --directory /project --framework dockerfile ansible --compact
-
-  staging:
-    name: Isolated staging checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Build and verify isolated staging
-        shell: bash
-        run: |
-          mkdir -p staging-evidence
-          bash ops/verify-security-staging.sh 2>&1 | tee staging-evidence/run.log
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && hashFiles('staging-evidence/run.log') != '' }}
-        with:
-          name: staging-security
-          path: staging-evidence/
-          retention-days: 14
-
-  security:
-    name: Required security checks
-    runs-on: ubuntu-latest
-    if: ${{ always() }}
-    needs: [source, image, vendor, wazuh_os_candidate, checkov, staging]
-    steps:
-      - env:
-          SOURCE: ${{ needs.source.result }}
-          IMAGE: ${{ needs.image.result }}
-          CHECKOV: ${{ needs.checkov.result }}
-          STAGING: ${{ needs.staging.result }}
-          VENDOR: ${{ needs.vendor.result }}
-          WAZUH: ${{ needs.wazuh_os_candidate.result }}
-          RELEASE_CHECK: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
-        run: |
-          test "$SOURCE,$IMAGE,$CHECKOV,$STAGING" = success,success,success,success
-          if [[ "$RELEASE_CHECK" == true ]]; then
-            test "$VENDOR,$WAZUH" = success,success
-          fi

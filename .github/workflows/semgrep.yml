@@ -1,81 +1,35 @@
-name: Semgrep - Security Scan
+name: SAST - Semgrep
 
 on:
-  push:
-    branches:
-      - main
-      - feature/devsecops-security-pipeline
-
-  pull_request:
-    branches:
-      - main
-      - feature/devsecops-security-pipeline
-
+  workflow_call:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/semgrep.yml'
 
 permissions:
   contents: read
 
 jobs:
   semgrep:
-    name: Semgrep SAST
+    name: Semgrep application security
     runs-on: ubuntu-latest
-
-    container:
-      image: semgrep/semgrep
-
+    timeout-minutes: 15
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Scan backend and frontend
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Semgrep application security
+        if: ${{ !cancelled() }}
         run: |
-          semgrep scan \
-            --config p/default \
-            --metrics=off \
-            --json \
-            --output semgrep-results.json \
-            backend/src frontend/src
-
-      # Security Quality Gate
-      - name: Enforce Semgrep Security Quality Gate
-        run: |
-          python3 - <<'PY'
-          import json
-          import sys
-
-          with open("semgrep-results.json", encoding="utf-8") as file:
-              report = json.load(file)
-
-          findings = report["results"]
-
-          blocking = [
-              item for item in findings
-              if item.get("extra", {}).get("severity", "").upper()
-              in {"ERROR", "HIGH", "CRITICAL"}
-          ]
-
-          print(f"Total temuan Semgrep: {len(findings)}")
-          print(f"Temuan yang memblokir: {len(blocking)}")
-
-          for item in blocking:
-              path = item.get("path", "unknown")
-              line = item.get("start", {}).get("line", "?")
-              message = item.get("extra", {}).get("message", "")
-
-              print(f"{path}:{line} - {message}")
-
-          if blocking:
-              print("Security Quality Gate gagal.")
-              sys.exit(1)
-
-          print("Security Quality Gate berhasil.")
-          PY
-
-      - name: Upload scan results
-        if: always()
-        uses: actions/upload-artifact@v4
+          mkdir -p "$PWD/semgrep-evidence"
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/semgrep-evidence:/reports" -w /src \
+            semgrep/semgrep@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1 \
+            semgrep scan --config p/javascript --config p/typescript \
+              --config p/owasp-top-ten --metrics off --error \
+              --json-output /reports/semgrep-results.json backend/src frontend/src
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && hashFiles('semgrep-evidence/semgrep-results.json') != '' }}
         with:
           name: semgrep-results
-          path: semgrep-results.json
-          if-no-files-found: warn
+          path: semgrep-evidence/semgrep-results.json

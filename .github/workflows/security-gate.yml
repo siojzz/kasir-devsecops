@@ -1,0 +1,74 @@
+name: Kasir DevSecOps - Required Checks
+run-name: Kasir DevSecOps - ${{ github.ref_name }}
+
+on:
+  pull_request:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  application_tests:
+    name: Application tests
+    uses: ./.github/workflows/ci.yml
+  sca:
+    name: SCA
+    uses: ./.github/workflows/sca.yml
+  sast:
+    name: SAST
+    uses: ./.github/workflows/semgrep.yml
+  secrets:
+    name: Secrets
+    uses: ./.github/workflows/secret-scan.yml
+  trivy:
+    name: Trivy
+    uses: ./.github/workflows/container-security.yml
+  checkov:
+    name: Checkov
+    uses: ./.github/workflows/checkov.yml
+  dast:
+    name: ZAP and staging
+    uses: ./.github/workflows/zap.yml
+  wazuh_candidate:
+    name: Optional Wazuh Manager assessment
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/wazuh-candidate.yml
+
+  security:
+    name: Required security checks
+    runs-on: ubuntu-latest
+    if: ${{ always() }}
+    needs: [application_tests, sca, sast, secrets, trivy, checkov, dast]
+    steps:
+      - name: Require all security categories to pass
+        env:
+          TESTS: ${{ needs.application_tests.result }}
+          SCA: ${{ needs.sca.result }}
+          SAST: ${{ needs.sast.result }}
+          SECRETS: ${{ needs.secrets.result }}
+          TRIVY: ${{ needs.trivy.result }}
+          CHECKOV: ${{ needs.checkov.result }}
+          DAST: ${{ needs.dast.result }}
+        run: |
+          {
+            echo '| Category | Result |'
+            echo '|---|---|'
+            printf '| Application tests | %s |\n' "$TESTS"
+            printf '| SCA | %s |\n' "$SCA"
+            printf '| SAST | %s |\n' "$SAST"
+            printf '| Secrets | %s |\n' "$SECRETS"
+            printf '| Trivy | %s |\n' "$TRIVY"
+            printf '| Checkov | %s |\n' "$CHECKOV"
+            printf '| ZAP and staging | %s |\n' "$DAST"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for result in "$TESTS" "$SCA" "$SAST" "$SECRETS" "$TRIVY" "$CHECKOV" "$DAST"; do
+            test "$result" = success || exit 1
+          done
