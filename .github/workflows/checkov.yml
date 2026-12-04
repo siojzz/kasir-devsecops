@@ -1,0 +1,26 @@
+name: Infrastructure - Checkov
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/checkov.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  checkov:
+    name: IaC static analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Scan Dockerfiles and Ansible
+        run: |
+          docker run --rm -v "$PWD:/project:ro" \
+            bridgecrew/checkov@sha256:2df9b825a73bf4d09f0ab0d71b12844801454c3c35430162e7e2cf0e60e34e40 \
+            --directory /project --framework dockerfile ansible --compact

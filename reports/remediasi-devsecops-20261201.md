@@ -77,7 +77,7 @@ Jumlah bobot dari workbook adalah 125%. Gunakan formula penilai untuk nilai resm
 - Rubrik Penilaian DevSecOps YDP 2026, sheet Rubrik Penilaian DevSecOps
 - [PRD aplikasi kasir](../docs/PRD.md)
 - [Panduan demo](../docs/demo-devsecops.md)
-- [Workflow DevSecOps](../.github/workflows/container-security.yml)
+- [Workflow DevSecOps](../.github/workflows/security-gate.yml)
 - [Skrip verifikasi staging](../ops/verify-security-staging.sh)
 - [NIST SSDF](https://csrc.nist.gov/pubs/sp/800/218/final)
 - [OWASP ASVS](https://asvs.owasp.org/)

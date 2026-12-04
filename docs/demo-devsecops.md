@@ -22,13 +22,29 @@ docker compose -f docker-compose.yml -f docker-compose.hardened.yml exec backend
 
 Jalankan rehearsal terisolasi sebelum presentasi dan siapkan [laporan remediasi](../reports/remediasi-devsecops-20261201.md) sebagai bukti cadangan.
 
+## Bukti per kategori di GitHub Actions
+
+Buka **Kasir DevSecOps - Required Checks** untuk melihat semua pemeriksaan pada commit yang sama. Untuk menunjukkan satu kontrol, pilih kategori di sidebar dan gunakan run pada branch yang sedang dipresentasikan.
+
+| Kategori | Bukti yang ditampilkan |
+|---|---|
+| [CI - Kasir DevSecOps](../.github/workflows/ci.yml) | Tes backend, lint frontend, dan hasil build. |
+| [SCA - Dependency Scan](../.github/workflows/dependency-scan.yml) | Audit lockfile npm backend dan frontend. OWASP Dependency-Check tersedia sebagai opsi manual tambahan. |
+| [Semgrep - Security Scan](../.github/workflows/semgrep.yml) | Hasil Semgrep dan artifact `semgrep-results`. |
+| [Gitleaks - Secret Scan](../.github/workflows/secret-scan.yml) | Pemeriksaan kredensial pada riwayat Git. |
+| [Container Images - Trivy](../.github/workflows/trivy.yml) | Lima image Kasir pada PR. Tiga belas image Kasir, monitoring, dan Wazuh pada push. Lihat artifact `trivy-*` untuk hasil per image. |
+| [Infrastructure - Checkov](../.github/workflows/checkov.yml) | Pemeriksaan Dockerfile dan playbook Ansible. |
+| [OWASP ZAP - Baseline Scan](../.github/workflows/zap.yml) | ZAP Baseline dan uji runtime, termasuk rollback konfigurasi dan restore pada staging. |
+
+Push kode biasa memakai pipeline gabungan. Workflow kategori juga membuat run tersendiri ketika file workflow kategorinya diubah agar buktinya dapat dibuka langsung dari sidebar. Untuk demo gunakan run yang sudah selesai.
+
 ## Urutan presentasi
 
 | Waktu | Tampilkan | Yang disampaikan |
 |---|---|---|
 | 0:00–1:00 | [Arsitektur dan STRIDE](PRD.md) | Alur browser → NGINX → API → PostgreSQL, jaringan DB internal, ancaman perubahan stok dan akses riwayat lintas kasir. |
 | 1:00–3:00 | Aplikasi | Login sebagai Admin dan tampilkan katalog atau akun Kasir. Login sebagai Kasir di sesi browser terpisah, pilih produk uji, bayar, lalu tampilkan struk dan riwayat. |
-| 3:00–4:30 | [Workflow](../.github/workflows/container-security.yml) dan output rehearsal | Tunjukkan hasil tes, RBAC/CSRF, checkout dan pengulangan request yang menghasilkan satu penjualan. Jelaskan gate PR serta scan monitoring dan Wazuh saat push. Gunakan run GitHub jika sudah tersedia. |
+| 3:00–4:30 | [Security gate](../.github/workflows/security-gate.yml) dan output rehearsal | Tunjukkan hasil tes, RBAC/CSRF, checkout dan pengulangan request yang menghasilkan satu penjualan. Jelaskan gate PR serta scan monitoring dan Wazuh saat push. Gunakan run GitHub jika sudah tersedia. |
 | 4:30–5:30 | [Bukti Trivy](../reports/trivy/release-all-severities-20261202.json) | Tunjukkan jumlah mentah untuk 13 image, digest yang dipindai, dan tanggal database Trivy. Jelaskan bahwa satu temuan pada severity apa pun menggagalkan gate rilis. |
 | 5:30–7:00 | Grafana, Prometheus, Alertmanager, Wazuh | Tunjukkan probe aktif. Jelaskan pengukuran staging dari pending sampai penerimaan webhook serta bukti indeks untuk IDS dan audit PostgreSQL. |
 | 7:00–8:00 | [Matriks rubrik](../reports/remediasi-devsecops-20261201.md) | Tunjukkan rollback konfigurasi, checkout setelah pulih, dan restore staging. Jelaskan status CI GitHub dan pengumpulan LMS. |

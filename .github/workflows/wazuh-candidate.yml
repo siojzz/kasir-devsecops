@@ -1,0 +1,60 @@
+name: Wazuh Manager Candidate - Optional
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+jobs:
+  wazuh_candidate:
+    name: Wazuh Manager candidate assessment
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Build the Wazuh candidate
+        run: |
+          docker build --pull -f monitoring/wazuh/Dockerfile.manager-candidate \
+            -t kasir-wazuh-manager:security-candidate monitoring/wazuh
+      - name: Smoke test with no network or deployment volumes
+        run: |
+          docker run --detach --rm --network none --memory 768m --cpus 1 \
+            --name wazuh-candidate-smoke kasir-wazuh-manager:security-candidate
+          trap 'docker stop --time 4 wazuh-candidate-smoke >/dev/null 2>&1 || true' EXIT
+          for ((attempt = 0; attempt < 12; attempt++)); do
+            if docker exec wazuh-candidate-smoke /var/ossec/bin/wazuh-control status \
+                | grep -F 'wazuh-analysisd is running'; then
+              break
+            fi
+            sleep 4
+          done
+          docker exec wazuh-candidate-smoke /var/ossec/bin/wazuh-control status \
+            | grep -F 'wazuh-analysisd is running'
+          docker exec wazuh-candidate-smoke timeout 20 /var/ossec/bin/wazuh-analysisd -t
+          docker exec wazuh-candidate-smoke /var/ossec/framework/python/bin/python3 -m pip check
+      - name: Scan and enforce candidate policy
+        if: ${{ !cancelled() }}
+        run: |
+          id="$(docker image inspect --format '{{.Id}}' kasir-wazuh-manager:security-candidate)"
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
+            --timeout 12m --format json "$id" > trivy.json
+          node ops/report-trivy-release.cjs trivy.json "$id"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
+        with:
+          name: trivy-wazuh-manager-candidate
+          path: |
+            trivy.json
+            trivy-high-critical.json
+          retention-days: 14

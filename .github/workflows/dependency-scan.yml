@@ -1,0 +1,82 @@
+name: SCA - Dependency Scan
+
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      owasp_dependency_check:
+        description: Also run the optional OWASP Dependency-Check
+        type: boolean
+        default: false
+  push:
+    paths:
+      - '.github/workflows/dependency-scan.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Audit npm dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Audit both npm lockfiles
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          npm --prefix backend audit --audit-level=high || status=1
+          npm --prefix frontend audit --audit-level=high || status=1
+          exit "$status"
+
+  dependency-check:
+    name: OWASP Dependency-Check
+    if: github.event_name == 'workflow_dispatch' && inputs.owasp_dependency_check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Install backend dependencies
+        run: npm ci --prefix backend
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+
+      - name: Scan backend and frontend dependencies
+        uses: dependency-check/Dependency-Check_Action@main
+        with:
+          project: 'kasir-devsecops'
+          path: '.'
+          format: 'ALL'
+          out: 'dependency-check-reports'
+          args: >
+            --failOnCVSS 7
+            --disableOssIndex
+
+      - name: Upload SCA report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: owasp-dependency-check-report
+          path: dependency-check-reports/
+          if-no-files-found: warn
