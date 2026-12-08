@@ -4,3 +4,4 @@
 !dashboard-node-compat.cjs
 !dashboard-aws-compat.cjs
 !dashboard-aws-connector.cjs
+!dashboard-glob-compat.cjs
