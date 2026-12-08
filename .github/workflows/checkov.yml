@@ -6,9 +6,14 @@ on:
   push:
     paths:
       - '.github/workflows/checkov.yml'
+      - 'ops/ansible/**'
+      - 'ops/checkov/ansible/**'
 
 permissions:
   contents: read
+
+env:
+  CHECKOV_IMAGE: bridgecrew/checkov@sha256:2df9b825a73bf4d09f0ab0d71b12844801454c3c35430162e7e2cf0e60e34e40
 
 jobs:
   checkov:
@@ -19,8 +24,31 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Scan Dockerfiles and Ansible
+      - name: Scan Ansible playbooks with Checkov
         run: |
-          docker run --rm -v "$PWD:/project:ro" \
-            bridgecrew/checkov@sha256:2df9b825a73bf4d09f0ab0d71b12844801454c3c35430162e7e2cf0e60e34e40 \
-            --directory /project --framework dockerfile ansible --compact
+          report_dir="$RUNNER_TEMP/checkov-reports"
+          mkdir -p "$report_dir"
+          docker run --rm -v "$PWD:/project:ro" -v "$report_dir:/reports" \
+            "$CHECKOV_IMAGE" --directory /project/ops/ansible/playbooks --framework ansible \
+            --external-checks-dir /project/ops/checkov/ansible --compact \
+            -o cli -o json --output-file-path console,/reports/ansible.json
+          jq -e '(.summary.parsing_errors == 0) and
+            any(.results.passed_checks[]; .check_id == "CKV2_ANSIBLE_KASIR_1" and
+              (.file_path | endswith("/hardening-audit.yml")))' "$report_dir/ansible.json" >/dev/null
+          echo "Verified: Checkov evaluated the hardening-audit.yml playbook."
+      - name: Scan Dockerfiles with Checkov
+        if: ${{ !cancelled() }}
+        run: |
+          report_dir="$RUNNER_TEMP/checkov-reports"
+          mkdir -p "$report_dir"
+          docker run --rm -v "$PWD:/project:ro" -v "$report_dir:/reports" \
+            "$CHECKOV_IMAGE" --directory /project --framework dockerfile --compact \
+            -o cli -o json --output-file-path console,/reports/dockerfile.json
+      - name: Upload IaC scan reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: checkov-iac-reports
+          path: '${{ runner.temp }}/checkov-reports/*.json'
+          if-no-files-found: error
+          retention-days: 14

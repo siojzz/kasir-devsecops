@@ -1,0 +1,21 @@
+metadata:
+  id: "CKV2_ANSIBLE_KASIR_1"
+  name: "Ansible command arguments must not request Docker privileged mode"
+  category: "IAM"
+  severity: "HIGH"
+definition:
+  and:
+    - cond_type: "attribute"
+      resource_types:
+        - "tasks.ansible.builtin.command"
+        - "tasks.command"
+      attribute: "argv"
+      operator: "not_contains"
+      value: "--privileged"
+    - cond_type: "attribute"
+      resource_types:
+        - "tasks.ansible.builtin.command"
+        - "tasks.command"
+      attribute: "argv"
+      operator: "not_contains"
+      value: "--privileged=true"
