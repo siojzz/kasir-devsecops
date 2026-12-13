@@ -12,43 +12,69 @@ on:
 permissions:
   contents: read
 
-env:
-  CHECKOV_IMAGE: bridgecrew/checkov@sha256:2df9b825a73bf4d09f0ab0d71b12844801454c3c35430162e7e2cf0e60e34e40
-
 jobs:
-  checkov:
-    name: IaC static analysis
+  ansible:
+    name: "Rubrik 3.2 - Ansible static analysis"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install Checkov for Ansible
+        run: python -m pip install --disable-pip-version-check checkov==3.2.495
       - name: Scan Ansible playbooks with Checkov
         run: |
           report_dir="$RUNNER_TEMP/checkov-reports"
           mkdir -p "$report_dir"
-          docker run --rm -v "$PWD:/project:ro" -v "$report_dir:/reports" \
-            "$CHECKOV_IMAGE" --directory /project/ops/ansible/playbooks --framework ansible \
-            --external-checks-dir /project/ops/checkov/ansible --compact \
-            -o cli -o json --output-file-path console,/reports/ansible.json
+          checkov --directory ops/ansible/playbooks --framework ansible \
+            --external-checks-dir ops/checkov/ansible --compact \
+            -o cli -o json --output-file-path "console,$report_dir/ansible.json"
           jq -e '(.summary.parsing_errors == 0) and
             any(.results.passed_checks[]; .check_id == "CKV2_ANSIBLE_KASIR_1" and
               (.file_path | endswith("/hardening-audit.yml")))' "$report_dir/ansible.json" >/dev/null
           echo "Verified: Checkov evaluated the hardening-audit.yml playbook."
-      - name: Scan Dockerfiles with Checkov
+          {
+            echo "### Rubrik 3.2 - Ansible static analysis"
+            echo
+            echo 'Target: `ops/ansible/playbooks` (`--framework ansible`)'
+            echo
+            jq -r '.summary | "- Passed: \(.passed)\n- Failed: \(.failed)\n- Parsing errors: \(.parsing_errors)"' "$report_dir/ansible.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload Ansible scan report
         if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: checkov-ansible-report
+          path: '${{ runner.temp }}/checkov-reports/ansible.json'
+          if-no-files-found: error
+          retention-days: 14
+
+  dockerfile:
+    name: Dockerfile static analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CHECKOV_IMAGE: bridgecrew/checkov@sha256:2df9b825a73bf4d09f0ab0d71b12844801454c3c35430162e7e2cf0e60e34e40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Scan Dockerfiles with Checkov
         run: |
           report_dir="$RUNNER_TEMP/checkov-reports"
           mkdir -p "$report_dir"
           docker run --rm -v "$PWD:/project:ro" -v "$report_dir:/reports" \
             "$CHECKOV_IMAGE" --directory /project --framework dockerfile --compact \
             -o cli -o json --output-file-path console,/reports/dockerfile.json
-      - name: Upload IaC scan reports
+      - name: Upload Dockerfile scan report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: checkov-iac-reports
-          path: '${{ runner.temp }}/checkov-reports/*.json'
+          name: checkov-dockerfile-report
+          path: '${{ runner.temp }}/checkov-reports/dockerfile.json'
           if-no-files-found: error
           retention-days: 14

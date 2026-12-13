@@ -101,47 +101,57 @@
         success_msg: "PASS: PostgreSQL has no published host ports."
         fail_msg: "FAIL: PostgreSQL has published host ports."
 
-    - name: Check frontend hardening
+    - name: Verify frontend, backend, and PostgreSQL are running
       ansible.builtin.assert:
         that:
-          - kasir_container_inspect['kasir-frontend'].HostConfig.ReadonlyRootfs | bool
-          - "'ALL' in (kasir_container_inspect['kasir-frontend'].HostConfig.CapDrop | default([]))"
-          - "'no-new-privileges:true' in (kasir_container_inspect['kasir-frontend'].HostConfig.SecurityOpt | default([]))"
-          - not (kasir_container_inspect['kasir-frontend'].HostConfig.Privileged | bool)
-        success_msg: "PASS: Frontend hardening is active."
-        fail_msg: "FAIL: Frontend hardening configuration is incomplete."
+          - item.value.State.Running | bool
+        fail_msg: "{{ item.key }} is not running."
+      loop: "{{ kasir_container_inspect | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
 
-    - name: Check backend hardening
+    - name: "CIS Docker 5.4 | Restrict Linux capabilities"
       ansible.builtin.assert:
         that:
-          - kasir_container_inspect['kasir-backend'].HostConfig.ReadonlyRootfs | bool
-          - "'ALL' in (kasir_container_inspect['kasir-backend'].HostConfig.CapDrop | default([]))"
-          - "'no-new-privileges:true' in (kasir_container_inspect['kasir-backend'].HostConfig.SecurityOpt | default([]))"
-          - not (kasir_container_inspect['kasir-backend'].HostConfig.Privileged | bool)
-        success_msg: "PASS: Backend hardening is active."
-        fail_msg: "FAIL: Backend hardening configuration is incomplete."
+          - "'ALL' in (item.value.HostConfig.CapDrop | default([], true))"
+          - (item.value.HostConfig.CapAdd | default([], true) | sort) == (expected_capabilities | sort)
+        success_msg: "CIS 5.4 PASS | {{ item.key }} | CapDrop=ALL, CapAdd={{ expected_capabilities }}"
+        fail_msg: "CIS 5.4 FAIL | {{ item.key }} | Unexpected Linux capabilities"
+      vars:
+        expected_capabilities: "{{ required_postgres_capabilities if item.key == 'kasir-db' else [] }}"
+      loop: "{{ kasir_container_inspect | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
 
-    - name: Check PostgreSQL hardening
+    - name: "CIS Docker 5.5 | Avoid privileged containers"
       ansible.builtin.assert:
         that:
-          - kasir_container_inspect['kasir-db'].HostConfig.ReadonlyRootfs | bool
-          - "'ALL' in (kasir_container_inspect['kasir-db'].HostConfig.CapDrop | default([]))"
-          - "'no-new-privileges:true' in (kasir_container_inspect['kasir-db'].HostConfig.SecurityOpt | default([]))"
-          - not (kasir_container_inspect['kasir-db'].HostConfig.Privileged | bool)
-          - >-
-            (
-              required_postgres_capabilities
-              | difference(kasir_container_inspect['kasir-db'].HostConfig.CapAdd | default([], true))
-              | length
-            ) == 0
-          - >-
-            (
-              kasir_container_inspect['kasir-db'].HostConfig.CapAdd | default([], true)
-              | difference(required_postgres_capabilities)
-              | length
-            ) == 0
-        success_msg: "PASS: PostgreSQL hardening is active with the tested minimum capabilities."
-        fail_msg: "FAIL: PostgreSQL hardening configuration is incomplete or unexpected."
+          - not (item.value.HostConfig.Privileged | bool)
+        success_msg: "CIS 5.5 PASS | {{ item.key }} | Privileged=false"
+        fail_msg: "CIS 5.5 FAIL | {{ item.key }} | Privileged=true"
+      loop: "{{ kasir_container_inspect | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: "CIS Docker 5.13 | Use a read-only root filesystem"
+      ansible.builtin.assert:
+        that:
+          - item.value.HostConfig.ReadonlyRootfs | bool
+        success_msg: "CIS 5.13 PASS | {{ item.key }} | ReadonlyRootfs=true"
+        fail_msg: "CIS 5.13 FAIL | {{ item.key }} | ReadonlyRootfs=false"
+      loop: "{{ kasir_container_inspect | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: "CIS Docker 5.26 | Prevent additional privileges"
+      ansible.builtin.assert:
+        that:
+          - "'no-new-privileges:true' in (item.value.HostConfig.SecurityOpt | default([], true))"
+        success_msg: "CIS 5.26 PASS | {{ item.key }} | no-new-privileges=true"
+        fail_msg: "CIS 5.26 FAIL | {{ item.key }} | no-new-privileges is missing"
+      loop: "{{ kasir_container_inspect | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
 
     - name: Inspect PostgreSQL process privileges
       ansible.builtin.command:
