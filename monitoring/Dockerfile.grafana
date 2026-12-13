@@ -1,6 +1,6 @@
 # Grafana 13.1 retains the core Prometheus datasource and receives vendor security patches.
 # The Kasir deployment provisions Prometheus as its only datasource.
-FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS grafana-build
+FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS grafana-build
 ENV GOTOOLCHAIN=local GOMAXPROCS=2 GOFLAGS="-p=2" CGO_ENABLED=0
 WORKDIR /src
 RUN apk add --no-cache bash git make

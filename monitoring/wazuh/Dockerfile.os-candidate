@@ -11,7 +11,7 @@ FROM ${WAZUH_IMAGE} AS os-patched
 
 ARG WAZUH_IMAGE
 ARG RUNTIME_USER=wazuh-indexer
-ARG AL2023_RELEASE=2023.12.20261204
+ARG AL2023_RELEASE=2023.12.20261210
 
 USER root
 RUN printf '%s\n' "$WAZUH_IMAGE" | grep -Eq '@sha256:[0-9a-f]{64}$' \
@@ -118,7 +118,7 @@ USER wazuh-dashboard
 FROM node:22.23.5-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS dashboard-modern-packages
 WORKDIR /patch
 RUN npm install --ignore-scripts --omit=dev --no-audit --no-fund --save-exact --install-strategy=nested \
-    glob@14.0.8 joi@18.3.2 stream-shift@1.0.3
+    glob@14.0.8 joi@18.3.2 stream-shift@1.0.3 unzipper@0.12.5
 WORKDIR /aws-runtime
 RUN npm install --ignore-scripts --omit=dev --no-audit --no-fund --save-exact \
     @aws-sdk/credential-provider-node@3.972.100 @aws-crypto/client-node@5.0.2 \
@@ -138,6 +138,9 @@ RUN --mount=type=bind,from=dashboard-modern-packages,source=/patch/node_modules,
         cp -a /patches/glob "$directory/glob"; \
     done; \
     ./node/bin/node /tmp/dashboard-glob-compat.cjs; \
+    rm -r -- plugins/reportsDashboards/node_modules/unzipper; \
+    cp -a /patches/unzipper plugins/reportsDashboards/node_modules/unzipper; \
+    ./node/bin/node -e "const assert = require('node:assert/strict'); const unzipper = require('./plugins/reportsDashboards/node_modules/unzipper'); assert.equal(typeof unzipper.Parse, 'function'); assert.equal(typeof unzipper.Open.file, 'function')"; \
     rm -r -- node_modules/stream-shift; \
     cp -a /patches/stream-shift node_modules/stream-shift; \
     ./node/bin/node /tmp/dashboard-aws-compat.cjs prepare-ciphertext; \

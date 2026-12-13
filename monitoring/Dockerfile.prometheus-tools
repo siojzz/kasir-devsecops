@@ -1,6 +1,6 @@
 #checkov:skip=CKV_DOCKER_7:The runtime FROM is selected by ARG; the build requires a SHA-256 digest for every value.
 ARG RUNTIME_IMAGE=prom/blackbox-exporter:v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13
-FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS build
 
 ARG SOURCE_REPO
 ARG SOURCE_COMMIT
@@ -43,7 +43,7 @@ RUN if [ "$SOURCE_REPO" = prometheus ]; then \
 # The vendor binaries embed the vulnerable Go dependency.
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    go get golang.org/x/net@v0.62.0 golang.org/x/crypto@v0.59.0 \
+    go get golang.org/x/net@v0.64.0 golang.org/x/crypto@v0.60.0 \
     && mkdir -p /out \
     && flags="-s -w -X github.com/prometheus/common/version.Version=$VERSION -X github.com/prometheus/common/version.Revision=$SOURCE_COMMIT" \
     && if [ -n "$SECONDARY" ]; then \

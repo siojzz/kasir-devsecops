@@ -31,7 +31,8 @@ case "$phase" in
         gofmt -w pkg/server/wire_gen.go pkg/server/wire.go \
             pkg/services/pluginsintegration/coreplugin/coreplugins.go
 
-        go mod edit -require=golang.org/x/crypto@v0.59.0 -require=github.com/openfga/openfga@v1.23.0
+        go mod edit -require=golang.org/x/net@v0.64.0 -require=golang.org/x/crypto@v0.60.0 \
+            -require=github.com/openfga/openfga@v1.23.0
         for package in api apimachinery apiserver apiextensions-apiserver client-go; do
             go work edit "-replace=k8s.io/$package=k8s.io/$package@v0.36.2"
         done
@@ -52,9 +53,10 @@ case "$phase" in
         fi
         make build-go GO_BUILD_TAGS=oss WIRE_TAGS=oss BUILD_VERSION="$version" BUILD_COMMIT="$commit"
         build_info="$(go version -m ./bin/grafana)"
-        grep -F 'go1.27.4' <<< "$build_info"
+        grep -F 'go1.27.5' <<< "$build_info"
         grep -F 'github.com/openfga/openfga' <<< "$build_info" | grep -F 'v1.23.0'
-        grep -F 'golang.org/x/crypto' <<< "$build_info" | grep -F 'v0.59.0'
+        grep -F 'golang.org/x/net' <<< "$build_info" | grep -F 'v0.64.0'
+        grep -F 'golang.org/x/crypto' <<< "$build_info" | grep -F 'v0.60.0'
         ;;
     *)
         exit 2
