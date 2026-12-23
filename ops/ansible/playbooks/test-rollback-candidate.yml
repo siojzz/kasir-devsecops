@@ -8,8 +8,10 @@
   vars:
     candidate_image: "kasir-backend:rollback-candidate-5e68e62"
     candidate_container: "kasir-backend-rollback-test"
-    app_network: "kasir-devsecops-terbaru_app_net"
-    database_network: "kasir-devsecops-terbaru_database_net"
+    test_network: "kasir-rollback-test-net"
+    test_db_container: "kasir-rollback-test-db"
+    test_db_name: "kasir_rollback_test"
+    test_db_user: "rollback_test"
 
   tasks:
     - name: Verify rollback candidate image exists
@@ -21,29 +23,70 @@
           - "{{ candidate_image }}"
       changed_when: false
 
-    - name: Read runtime environment from healthy production backend
+    - name: Verify isolated test network
+      ansible.builtin.command:
+        argv:
+          - docker
+          - network
+          - inspect
+          - --format
+          - "{{ '{{' }}.Internal{{ '}}' }}"
+          - "{{ test_network }}"
+      register: network_check
+      changed_when: false
+
+    - name: Assert test network is internal
+      ansible.builtin.assert:
+        that:
+          - network_check.stdout == "true"
+
+    - name: Verify test database health
+      ansible.builtin.command:
+        argv:
+          - docker
+          - inspect
+          - --format
+          - "{{ '{{' }}.State.Health.Status{{ '}}' }}"
+          - "{{ test_db_container }}"
+      register: database_health
+      changed_when: false
+
+    - name: Assert test database is healthy
+      ansible.builtin.assert:
+        that:
+          - database_health.stdout == "healthy"
+
+    - name: Read test database environment
       ansible.builtin.command:
         argv:
           - docker
           - inspect
           - --format
           - "{{ '{{' }}json .Config.Env{{ '}}' }}"
-          - kasir-backend
-      register: production_environment
+          - "{{ test_db_container }}"
+      register: test_db_environment
       changed_when: false
+      no_log: true
+
+    - name: Extract test database password
+      ansible.builtin.set_fact:
+        test_db_password: >-
+          {{
+            (test_db_environment.stdout | from_json)
+            | select('match', '^POSTGRES_PASSWORD=')
+            | first
+            | regex_replace('^POSTGRES_PASSWORD=', '')
+          }}
       no_log: true
 
     - name: Prepare isolated candidate environment
       ansible.builtin.set_fact:
-        candidate_environment: >-
-          {{
-            (production_environment.stdout | from_json)
-            | select('match', '^(NODE_ENV|PORT|TRUST_PROXY|DATABASE_URL|CSRF_SECRET)=')
-            | list
-          }}
+        test_database_url: >-
+          postgresql://{{ test_db_user }}:{{ test_db_password | urlencode }}@{{ test_db_container }}:5432/{{ test_db_name }}
+        test_csrf_secret: "{{ lookup('password', '/dev/null length=64 chars=ascii_letters,digits') }}"
       no_log: true
 
-    - name: Remove previous temporary test container if present
+    - name: Remove previous rollback test container
       ansible.builtin.command:
         argv:
           - docker
@@ -54,53 +97,38 @@
       changed_when: old_test_container.rc == 0
       failed_when: false
 
-    - name: Create isolated rollback candidate container
-      ansible.builtin.command:
-        argv: >-
-          {{
-            [
-              'docker', 'create',
-              '--name', candidate_container,
-              '--network', app_network,
-              '--network-alias', candidate_container
-            ]
-            +
-            (
-              candidate_environment
-              | map('regex_replace', '^', '--env=')
-              | list
-            )
-            +
-            [candidate_image]
-          }}
-      register: candidate_created
-      changed_when: true
-      no_log: true
-
-    - name: Mark candidate container for cleanup
-      ansible.builtin.set_fact:
-        candidate_container_created: true
-
-    - block:
-        - name: Connect candidate to isolated database network
+    - name: Execute isolated candidate smoke test
+      block:
+        - name: Start rollback candidate in isolated network
           ansible.builtin.command:
             argv:
               - docker
-              - network
-              - connect
-              - "{{ database_network }}"
+              - run
+              - -d
+              - --name
               - "{{ candidate_container }}"
+              - --network
+              - "{{ test_network }}"
+              - --read-only
+              - --cap-drop
+              - ALL
+              - --security-opt
+              - no-new-privileges:true
+              - --tmpfs
+              - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+              - --env
+              - NODE_ENV=production
+              - --env
+              - PORT=3000
+              - --env
+              - "DATABASE_URL={{ test_database_url }}"
+              - --env
+              - "CSRF_SECRET={{ test_csrf_secret }}"
+              - "{{ candidate_image }}"
           changed_when: true
+          no_log: true
 
-        - name: Start isolated candidate
-          ansible.builtin.command:
-            argv:
-              - docker
-              - start
-              - "{{ candidate_container }}"
-          changed_when: true
-
-        - name: Wait until candidate health check passes
+        - name: Wait until candidate is healthy
           ansible.builtin.command:
             argv:
               - docker
@@ -118,18 +146,21 @@
           ansible.builtin.command:
             argv:
               - docker
-              - run
-              - --rm
-              - --network
-              - "{{ app_network }}"
-              - alpine:3.20
-              - wget
-              - -qO-
-              - "http://{{ candidate_container }}:3000/api/health"
+              - exec
+              - "{{ candidate_container }}"
+              - /nodejs/bin/node
+              - -e
+              - >-
+                fetch('http://127.0.0.1:3000/api/health')
+                .then(async r => {
+                  if (!r.ok) process.exit(1);
+                  console.log(await r.text());
+                })
+                .catch(() => process.exit(1));
           register: candidate_http
           changed_when: false
 
-        - name: Test candidate database connectivity
+        - name: Test isolated PostgreSQL connectivity
           ansible.builtin.command:
             argv:
               - docker
@@ -140,7 +171,9 @@
               - >-
                 const { Client } = require('pg');
                 (async () => {
-                  const c = new Client({ connectionString: process.env.DATABASE_URL });
+                  const c = new Client({
+                    connectionString: process.env.DATABASE_URL
+                  });
                   try {
                     await c.connect();
                     await c.query('SELECT 1');
@@ -154,23 +187,25 @@
                 })();
           register: candidate_database
           changed_when: false
-          no_log: true
 
         - name: Assert rollback candidate is functional
           ansible.builtin.assert:
             that:
+              - candidate_health.stdout == "healthy"
               - (candidate_http.stdout | from_json).status == "ok"
               - "'DB_OK' in candidate_database.stdout"
-              - candidate_health.stdout == "healthy"
             success_msg: >-
-              PASS: Previous backend image starts, passes HTTP health,
-              and connects to PostgreSQL.
+              PASS: Rollback candidate is healthy,
+              HTTP health check passed, and isolated
+              PostgreSQL connectivity verified.
+
       rescue:
-        - name: Fail rollback candidate verification
+        - name: Report failed candidate verification
           ansible.builtin.fail:
-            msg: "FAIL: Rollback candidate verification failed. Check health, HTTP, and database connectivity."
+            msg: "FAIL: Isolated rollback candidate verification failed."
+
       always:
-        - name: Remove isolated rollback test container
+        - name: Remove temporary rollback candidate container
           ansible.builtin.command:
             argv:
               - docker
@@ -180,4 +215,3 @@
           register: candidate_cleanup
           changed_when: candidate_cleanup.rc == 0
           failed_when: false
-          when: candidate_container_created | default(false)

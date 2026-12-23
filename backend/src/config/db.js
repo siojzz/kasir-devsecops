@@ -1,7 +1,8 @@
 const { Pool } = require('pg')
+const { databaseUrl } = require('./secrets')
 
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString: databaseUrl,
   connectionTimeoutMillis: 5000
 })
 

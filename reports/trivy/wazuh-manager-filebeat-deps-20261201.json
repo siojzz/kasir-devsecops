@@ -1,0 +1,27 @@
+{
+  "imageId": "sha256:92027f5881d0224e7c242397aba4d3d26e4b8e36371f537b0a9852be433d9b3e",
+  "high": 2,
+  "critical": 0,
+  "findings": [
+    {
+      "severity": "HIGH",
+      "id": "CVE-2025-47273",
+      "target": "Python",
+      "type": "python-pkg",
+      "path": "Python",
+      "package": "setuptools",
+      "installed": "70.3.0",
+      "fixed": "78.1.1"
+    },
+    {
+      "severity": "HIGH",
+      "id": "CVE-2025-68388",
+      "target": "usr/share/filebeat/bin/filebeat",
+      "type": "gobinary",
+      "path": "usr/share/filebeat/bin/filebeat",
+      "package": "github.com/elastic/beats/v7",
+      "installed": "v7.0.0-20210112191753-aacf9ecd9c49+dirty",
+      "fixed": "7.0.0-alpha2.0.20251209162832-28cfc80d2f4e"
+    }
+  ]
+}

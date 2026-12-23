@@ -1,0 +1,35 @@
+name: Semgrep - Security Scan
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/semgrep.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  semgrep:
+    name: Semgrep application security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Semgrep application security
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$PWD/semgrep-evidence"
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/semgrep-evidence:/reports" -w /src \
+            semgrep/semgrep@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1 \
+            semgrep scan --config p/javascript --config p/typescript \
+              --config p/owasp-top-ten --metrics off --error \
+              --json-output /reports/semgrep-results.json backend/src frontend/src
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && hashFiles('semgrep-evidence/semgrep-results.json') != '' }}
+        with:
+          name: semgrep-results
+          path: semgrep-evidence/semgrep-results.json

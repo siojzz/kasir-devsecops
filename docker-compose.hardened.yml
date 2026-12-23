@@ -1,0 +1,16 @@
+services:
+  db:
+    build:
+      context: .
+      dockerfile: ops/docker/Dockerfile.postgres-hardened
+    image: kasir-postgres:18.7-alpine-hardened
+    volumes:
+      - postgres_hardened_data:/var/lib/postgresql
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+      - /var/run/postgresql:rw,noexec,nosuid,nodev,size=16m,mode=3775,uid=70,gid=70
+
+volumes:
+  postgres_hardened_data:
+    external: true
+    name: kasir-devsecops-terbaru_postgres_hardened_data

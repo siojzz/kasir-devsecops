@@ -1,0 +1,8 @@
+#checkov:skip=CKV_DOCKER_3:Vendor entrypoint initializes packet capture before dropping to the suricata user; runtime health verifies PID 1 UID.
+FROM jasonish/suricata:8.0@sha256:d5a3a1785299ab40918d465e54fedf8e3afeeedba76bb64b0cc74dbc20bda2c3
+
+RUN dnf -y upgrade --refresh && dnf clean all
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD pgrep -x Suricata-Main >/dev/null \
+      && awk -v uid="$(id -u suricata)" '/^Uid:/ { ok = ($3 == uid) } END { exit !ok }' /proc/1/status

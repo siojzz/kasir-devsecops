@@ -1,0 +1,229 @@
+name: Container Images - Trivy
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/trivy.yml'
+
+permissions:
+  contents: read
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+jobs:
+  image:
+    name: Image gate (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: backend
+            dockerfile: backend/Dockerfile
+          - service: frontend
+            dockerfile: frontend/Dockerfile
+          - service: database
+            dockerfile: ops/docker/Dockerfile.postgres-hardened
+          - service: webhook
+            dockerfile: monitoring/webhook-bridge/Dockerfile
+            context: monitoring/webhook-bridge
+          - service: suricata
+            dockerfile: ops/docker/Dockerfile.suricata-hardened
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Resolve and scan image
+        env:
+          SERVICE: ${{ matrix.service }}
+          DOCKERFILE: ${{ matrix.dockerfile }}
+          CONTEXT: ${{ matrix.context }}
+        run: |
+          image="kasir-$SERVICE:ci"
+          docker build --pull -f "$DOCKERFILE" -t "$image" "${CONTEXT:-.}"
+          id="$(docker image inspect --format '{{.Id}}' "$image")"
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
+            --timeout 12m --format json "$id" > trivy.json
+          jq -e --arg id "$id" '.Metadata.ImageID == $id and (.Results | length > 0)' trivy.json >/dev/null
+          jq -r '[.Results[] | .Vulnerabilities[]?] | group_by(.Severity)[] | "\(.[0].Severity): \(length)"' trivy.json
+          jq -e '[.Results[] | .Vulnerabilities[]?] | length == 0' trivy.json
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
+        with:
+          name: trivy-${{ matrix.service }}
+          path: trivy.json
+          retention-days: 14
+
+  vendor:
+    name: Monitoring release image (${{ matrix.service }})
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: prometheus
+            image: kasir-prometheus:patched
+            compose_service: prometheus
+          - service: grafana
+            image: kasir-grafana:patched
+            compose_service: grafana
+          - service: alertmanager
+            image: kasir-alertmanager:patched
+            compose_service: alertmanager
+          - service: blackbox
+            image: kasir-blackbox-exporter:patched
+            compose_service: blackbox-exporter
+          - service: pushgateway
+            image: kasir-pushgateway:patched
+            compose_service: pushgateway
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Free disk for the Grafana build
+        if: matrix.service == 'grafana'
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          df -h "$RUNNER_TEMP"
+          sudo rm -rf -- /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h "$RUNNER_TEMP"
+      - uses: actions/setup-go@v6
+        if: matrix.service == 'grafana'
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: monitoring/build-grafana.sh
+      - name: Prepare Grafana source
+        if: matrix.service == 'grafana'
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          bash monitoring/build-grafana.sh "$RUNNER_TEMP/grafana-source" prepare
+          cp monitoring/grafana-openfga-level.go \
+            "$RUNNER_TEMP/grafana-source/pkg/services/authz/zanzana/logger/openfga_level.go"
+      - name: Compile patched Grafana
+        if: matrix.service == 'grafana'
+        env:
+          CGO_ENABLED: '0'
+          GOFLAGS: -p=2 -v
+          GOMAXPROCS: '2'
+          GOMEMLIMIT: 2GiB
+          GOTOOLCHAIN: local
+        run: |
+          bash monitoring/build-grafana.sh "$RUNNER_TEMP/grafana-source" compile
+          install -m 0755 "$RUNNER_TEMP/grafana-source/bin/grafana" monitoring/.grafana-ci-bin
+      - name: Scan monitoring image for release
+        env:
+          IMAGE: ${{ matrix.image }}
+          COMPOSE_SERVICE: ${{ matrix.compose_service }}
+          GRAFANA_ADMIN_USER: ci
+          GRAFANA_ADMIN_PASSWORD: ci-build-placeholder
+        run: |
+          if [[ "$COMPOSE_SERVICE" == grafana ]]; then
+            docker build --pull -f monitoring/Dockerfile.grafana --target grafana-ci -t "$IMAGE" monitoring
+          else
+            for attempt in 1 2; do
+              if docker compose -f monitoring/compose.yaml build --pull "$COMPOSE_SERVICE"; then
+                break
+              fi
+              if [[ "$attempt" == 2 ]]; then
+                exit 1
+              fi
+              sleep 5
+            done
+          fi
+          id="$(docker image inspect --format '{{.Id}}' "$IMAGE")"
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
+            --timeout 12m --format json "$id" > trivy.json
+          node ops/report-trivy-release.cjs --require-zero trivy.json "$id"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
+        with:
+          name: trivy-${{ matrix.service }}
+          path: |
+            trivy.json
+            trivy-high-critical.json
+          retention-days: 14
+
+  wazuh_os_candidate:
+    name: Wazuh release image (${{ matrix.role }} ${{ matrix.version }})
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: manager
+            version: '4.14.9'
+            digest: dbb337727a6b6b17e24b1ccfe4c6e95fd983286ba0ccbf29d568144aa9527c6b
+            runtime_user: root
+            target: manager-python-patched
+          - role: indexer
+            version: '4.14.9'
+            digest: 615465315b560d974100ea55bbe67efa72afc6490ef563d4d1bef127df0e98f6
+            runtime_user: wazuh-indexer
+            target: indexer-java-patched
+          - role: dashboard
+            version: '4.14.11'
+            digest: dbcf470ad6079ffae7b0536233495980d71b749b4e970613494bf489b007e814
+            runtime_user: wazuh-dashboard
+            target: dashboard-all-severity-candidate
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Enable the containerd image store for Manager digests
+        if: matrix.role == 'manager'
+        id: wazuh_docker
+        uses: docker/setup-docker-action@3f1ab1ab0e29231562e4db4ca600c1a49653bac6 # v5.7.0
+        with:
+          daemon-config: '{"features":{"containerd-snapshotter":true}}'
+      - name: Build and scan the patched image
+        env:
+          ROLE: ${{ matrix.role }}
+          VERSION: ${{ matrix.version }}
+          DIGEST: ${{ matrix.digest }}
+          RUNTIME_USER: ${{ matrix.runtime_user }}
+          TARGET: ${{ matrix.target }}
+          DOCKER_SOCKET: ${{ steps.wazuh_docker.outputs.sock || '/var/run/docker.sock' }}
+        run: |
+          image="kasir-wazuh-$ROLE:os-assessment"
+          docker build --pull --target "$TARGET" -f monitoring/wazuh/Dockerfile.os-candidate \
+            --build-arg "WAZUH_IMAGE=wazuh/wazuh-$ROLE:$VERSION@sha256:$DIGEST" \
+            --build-arg "RUNTIME_USER=$RUNTIME_USER" -t "$image" monitoring/wazuh
+          if [[ "$ROLE" == manager ]]; then
+            docker build -f monitoring/wazuh/Dockerfile.shipper-candidate \
+              --build-arg "MANAGER_IMAGE=$image" -t "$image-shipper" monitoring/wazuh
+            image="$image-shipper"
+            docker run --rm --network none --entrypoint /usr/local/bin/fluent-bit "$image" --version
+          fi
+          id="$(docker image inspect --format '{{.Id}}' "$image")"
+          socket="${DOCKER_SOCKET#unix://}"
+          test -S "$socket"
+          docker run --rm --mount "type=bind,source=$socket,target=/var/run/docker.sock" \
+            -v wazuh-release-trivy-cache:/root/.cache/trivy \
+            "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
+            --timeout 12m --format json "$id" > trivy.json
+          node ops/report-trivy-release.cjs --require-zero trivy.json "$id"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && hashFiles('trivy.json') != '' }}
+        with:
+          name: trivy-wazuh-${{ matrix.version }}-patched-${{ matrix.role }}-${{ matrix.target }}
+          path: |
+            trivy.json
+            trivy-high-critical.json
+          retention-days: 14

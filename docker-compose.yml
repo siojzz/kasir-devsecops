@@ -90,7 +90,7 @@ services:
 
   # Membuat role khusus backend
   setup-runtime:
-    image: postgres:18
+    image: kasir-postgres:18.7-alpine-hardened
     container_name: kasir-setup-runtime
 
     environment:
@@ -125,7 +125,7 @@ services:
     restart: "no"
 
 
-  # Backend Node.js - Distroless
+  # Backend Node.js
   backend:
     build:
       context: .
@@ -183,7 +183,10 @@ services:
 
   # SURICATA RULE INITIALIZATION - ET OPEN + LOCAL RULES
   suricata-rules-init:
-    image: jasonish/suricata:8.0
+    build:
+      context: .
+      dockerfile: ops/docker/Dockerfile.suricata-hardened
+    image: kasir-suricata:hardened
     container_name: kasir-suricata-rules-init
     restart: "no"
 
@@ -204,7 +207,7 @@ services:
   # eth0 = app_net
   # eth1 = database_net
   suricata:
-    image: jasonish/suricata:8.0
+    image: kasir-suricata:hardened
     container_name: kasir-suricata
     restart: unless-stopped
 
@@ -263,8 +266,18 @@ services:
       - "127.0.0.1:18443:8443"
 
     volumes:
-      - ./nginx/certs/staging.pem:/etc/nginx/certs/staging.pem:ro
-      - ./nginx/certs/staging-key.pem:/etc/nginx/certs/staging-key.pem:ro
+      - type: bind
+        source: ./nginx/certs/staging.pem
+        target: /etc/nginx/certs/staging.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./nginx/certs/staging-key.pem
+        target: /etc/nginx/certs/staging-key.pem
+        read_only: true
+        bind:
+          create_host_path: false
 
     depends_on:
       backend:

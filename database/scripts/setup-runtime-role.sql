@@ -22,7 +22,7 @@ ON ALL TABLES IN SCHEMA public TO kasir_runtime;
 GRANT USAGE, SELECT
 ON ALL SEQUENCES IN SCHEMA public TO kasir_runtime;
 
--- Audit: boleh membaca dan menambah, tidak boleh mengubah/menghapus
+-- Audit: hanya boleh menambah catatan
 REVOKE ALL PRIVILEGES
 ON ALL TABLES IN SCHEMA audit FROM kasir_runtime;
 
@@ -46,7 +46,7 @@ GRANT USAGE, SELECT ON SEQUENCES TO kasir_runtime;
 
 ALTER DEFAULT PRIVILEGES FOR ROLE :"USER"
 IN SCHEMA audit
-GRANT SELECT, INSERT ON TABLES TO kasir_runtime;
+GRANT INSERT ON TABLES TO kasir_runtime;
 
 ALTER DEFAULT PRIVILEGES FOR ROLE :"USER"
 IN SCHEMA audit

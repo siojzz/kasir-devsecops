@@ -1,0 +1,112 @@
+---
+- name: Demonstrate Kasir backend rollback in isolated staging
+  hosts: local
+  connection: local
+  gather_facts: false
+
+  vars:
+    test_network: kasir-rollback-test-net
+    test_db_container: kasir-rollback-test-db
+    test_db_name: kasir_rollback_test
+    test_db_user: rollback_test
+    staging_releases:
+      - phase: BEFORE
+        image: kasir-backend:release-scan-candidate
+      - phase: AFTER
+        image: kasir-backend:rollback-candidate-5e68e62
+
+  tasks:
+    - name: Verify the staging network is internal
+      ansible.builtin.command:
+        argv:
+          - docker
+          - network
+          - inspect
+          - --format
+          - "{{ '{{' }}.Internal{{ '}}' }}"
+          - "{{ test_network }}"
+      register: network_check
+      changed_when: false
+      failed_when: network_check.rc != 0 or network_check.stdout != 'true'
+
+    - name: Read the dedicated staging database configuration
+      ansible.builtin.command:
+        argv: [docker, inspect, "{{ test_db_container }}"]
+      register: test_db_inspect
+      changed_when: false
+      no_log: true
+
+    - name: Verify the staging database is healthy and isolated
+      ansible.builtin.assert:
+        that:
+          - test_db.State.Running | bool
+          - test_db.State.Health.Status == 'healthy'
+          - (test_db.NetworkSettings.Networks.keys() | list) == [test_network]
+          - not (test_db.HostConfig.PortBindings | default({}, true))
+          - (test_db.Mounts | map(attribute='Name') | list) == ['kasir-rollback-test-data']
+          - ("POSTGRES_DB=" ~ test_db_name) in test_db.Config.Env
+          - ("POSTGRES_USER=" ~ test_db_user) in test_db.Config.Env
+        fail_msg: "Start the dedicated rollback test database and verify its isolation before retrying."
+      vars:
+        test_db: "{{ test_db_inspect.stdout | from_json | first }}"
+      no_log: true
+
+    - name: Prepare the staging credentials and temporary container name
+      ansible.builtin.set_fact:
+        staging_container: "kasir-rollback-demo-{{ lookup('password', '/dev/null length=12 chars=ascii_lowercase,digits') }}"
+        staging_db_url: "postgresql://{{ test_db_user }}:{{ db_password | urlencode | replace('/', '%2F') }}@{{ test_db_container }}:5432/{{ test_db_name }}"
+        staging_csrf_secret: "{{ lookup('password', '/dev/null length=64 chars=ascii_letters,digits') }}"
+      vars:
+        db_password: >-
+          {{
+            (test_db_inspect.stdout | from_json | first).Config.Env
+            | select('match', '^POSTGRES_PASSWORD=') | first
+            | regex_replace('^POSTGRES_PASSWORD=', '')
+          }}
+      no_log: true
+
+    - name: Resolve both local backend images
+      ansible.builtin.command:
+        argv:
+          - docker
+          - image
+          - inspect
+          - --format
+          - "{{ '{{' }}.Id{{ '}}' }}"
+          - "{{ item.image }}"
+      loop: "{{ staging_releases }}"
+      loop_control:
+        label: "{{ item.image }}"
+      register: staging_image_ids
+      changed_when: false
+
+    - name: Confirm the candidate is a different image
+      ansible.builtin.assert:
+        that:
+          - staging_image_ids.results[0].stdout != staging_image_ids.results[1].stdout
+
+    - name: Deploy the baseline and roll back the same staging slot
+      block:
+        - name: Run each staging phase
+          ansible.builtin.include_tasks: staging-rollback-phase.yml
+          loop: "{{ staging_image_ids.results }}"
+          loop_control:
+            loop_var: release
+            label: "{{ release.item.phase }} / {{ release.item.image }}"
+      always:
+        - name: Find only the temporary staging container created by this demo
+          ansible.builtin.command:
+            argv:
+              - docker
+              - ps
+              - -aq
+              - --filter
+              - "label=kasir.rollback.demo={{ staging_container }}"
+          register: staging_cleanup
+          changed_when: false
+
+        - name: Clean up the temporary staging container
+          ansible.builtin.command:
+            argv: [docker, rm, -f, "{{ item }}"]
+          loop: "{{ staging_cleanup.stdout_lines }}"
+          changed_when: true

@@ -3,6 +3,7 @@ const bcrypt = require('bcrypt')
 const { randomBytes, createHmac, createHash } = require('node:crypto')
 const { rateLimit } = require('express-rate-limit')
 const pool = require('../../config/db')
+const { csrfSecret } = require('../../config/secrets')
 const { validateLogin } = require('./authValidation')
 const {
   SESSION_COOKIE, IDLE_MS, cookieOptions, sameToken,
@@ -19,7 +20,7 @@ function preloginCookieOptions() {
 }
 
 function signPrelogin(nonce) {
-  return createHmac('sha256', process.env.CSRF_SECRET)
+  return createHmac('sha256', csrfSecret)
     .update(nonce)
     .digest('hex')
 }

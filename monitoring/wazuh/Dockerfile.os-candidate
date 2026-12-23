@@ -1,0 +1,185 @@
+#checkov:skip=CKV_DOCKER_7:The image is selected by build argument, and the build requires a pinned SHA-256 digest.
+#checkov:skip=CKV_DOCKER_3:The final user is the original vendor runtime user, including the Manager startup identity.
+#checkov:skip=CKV_DOCKER_2:This OS-only layer inherits the vendor startup and health behavior. Assessment tests run separately.
+ARG WAZUH_IMAGE=wazuh/wazuh-indexer:4.14.9@sha256:615465315b560d974100ea55bbe67efa72afc6490ef563d4d1bef127df0e98f6
+FROM node:22-alpine3.24@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS dashboard-node-packages
+WORKDIR /patch
+RUN npm install --ignore-scripts --omit=dev --no-audit --no-fund --save-exact \
+    --install-strategy=nested handlebars@4.7.10 proxy-addr@2.0.8 tar@7.5.19
+
+FROM ${WAZUH_IMAGE} AS os-patched
+
+ARG WAZUH_IMAGE
+ARG RUNTIME_USER=wazuh-indexer
+ARG AL2023_RELEASE=2023.12.20261210
+
+USER root
+RUN printf '%s\n' "$WAZUH_IMAGE" | grep -Eq '@sha256:[0-9a-f]{64}$' \
+    && dnf -y --releasever="$AL2023_RELEASE" --exclude='wazuh-*' --exclude='filebeat*' upgrade \
+    && dnf clean all
+
+USER ${RUNTIME_USER}
+
+FROM os-patched AS manager-python-patched
+COPY manager-security-requirements.txt /tmp/manager-security-requirements.txt
+RUN /var/ossec/framework/python/bin/python3 -m pip install --no-cache-dir --only-binary=:all: --no-deps \
+    -r /tmp/manager-security-requirements.txt \
+    && /var/ossec/framework/python/bin/python3 -m pip check
+
+FROM os-patched AS dashboard-node-patched
+USER root
+RUN cd /usr/share/wazuh-dashboard/node_modules && rm -r -- handlebars proxy-addr tar
+COPY --from=dashboard-node-packages /patch/node_modules/handlebars/ /usr/share/wazuh-dashboard/node_modules/handlebars/
+COPY --from=dashboard-node-packages /patch/node_modules/proxy-addr/ /usr/share/wazuh-dashboard/node_modules/proxy-addr/
+COPY --from=dashboard-node-packages /patch/node_modules/tar/ /usr/share/wazuh-dashboard/node_modules/tar/
+USER wazuh-dashboard
+RUN cd /usr/share/wazuh-dashboard && ./node/bin/node -e "const assert = require('node:assert/strict'); assert.equal(require('handlebars').compile('{{x}}')({x: 'ok'}), 'ok'); assert.equal(typeof require('proxy-addr').compile, 'function'); assert.equal(typeof require('tar').list, 'function')"
+
+FROM node:22-alpine3.24@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS dashboard-high-packages
+WORKDIR /patch
+RUN npm install --ignore-scripts --omit=dev --no-audit --no-fund --save-exact --install-strategy=nested \
+    @hapi/content@6.0.3 @hapi/inert@7.1.1 @hapi/wreck@18.1.2 @hono/node-server@2.1.6 \
+    @modelcontextprotocol/sdk@1.32.0 @tootallnate/once@2.0.1 axios@1.20.0 basic-ftp@6.2.4 body-parser@2.4.0 \
+    brace-expansion@2.1.7 brace-expansion-v1@npm:brace-expansion@1.1.21 cookie@0.7.0 cross-spawn@7.1.1 dompurify@3.5.0 \
+    fast-uri@3.1.9 follow-redirects@1.16.2 form-data@4.0.6 hono@4.13.16 ip-address@10.7.4 js-yaml@4.3.2 \
+    minimatch@11.0.10 moment@2.31.0 node-forge@1.4.4 qs@6.16.1 serialize-javascript@7.1.3 tar@7.5.21 ws@7.5.14
+
+FROM dashboard-node-patched AS dashboard-high-candidate
+USER root
+WORKDIR /usr/share/wazuh-dashboard
+RUN --mount=type=bind,from=dashboard-high-packages,source=/patch/node_modules,target=/patches \
+    for package in @hapi/content @hapi/inert @hapi/wreck @hono/node-server @modelcontextprotocol/sdk \
+        axios body-parser brace-expansion cookie cross-spawn dompurify fast-uri follow-redirects form-data hono \
+        js-yaml minimatch moment node-forge qs serialize-javascript tar; do \
+        rm -r -- "node_modules/$package" && cp -a "/patches/$package" "node_modules/$package" || exit 1; \
+    done \
+    && for directory in node_modules/glob/node_modules plugins/reportsDashboards/node_modules; do \
+        rm -r -- "$directory/brace-expansion" && cp -a /patches/brace-expansion-v1 "$directory/brace-expansion" || exit 1; \
+    done \
+    && for directory in node_modules/express-rate-limit/node_modules plugins/securityDashboards/node_modules; do \
+        [ -d "$directory/ip-address" ] || continue; \
+        rm -r -- "$directory/ip-address" && cp -a /patches/ip-address "$directory/ip-address" || exit 1; \
+    done \
+    && for directory in plugins/reportsDashboards/node_modules plugins/wazuh/node_modules; do \
+        rm -r -- "$directory/dompurify" "$directory/ws" \
+            && cp -a /patches/dompurify /patches/ws "$directory/" || exit 1; \
+    done
+RUN --mount=type=bind,from=dashboard-high-packages,source=/patch/node_modules,target=/patches \
+    rm -r -- plugins/securityDashboards/node_modules/basic-ftp \
+        plugins/securityDashboards/node_modules/@hapi/wreck plugins/wazuh/node_modules/@tootallnate/once \
+    && cp -a /patches/basic-ftp plugins/securityDashboards/node_modules/basic-ftp \
+    && cp -a /patches/@hapi/wreck plugins/securityDashboards/node_modules/@hapi/wreck \
+    && cp -a /patches/@tootallnate/once plugins/wazuh/node_modules/@tootallnate/once
+USER wazuh-dashboard
+RUN ./node/bin/node -e "const assert = require('node:assert/strict'); const { Client } = require('./plugins/securityDashboards/node_modules/basic-ftp'); const client = new Client(); for (const method of ['access', 'lastMod', 'list', 'downloadTo', 'close']) assert.equal(typeof client[method], 'function'); client.close()"
+
+FROM dashboard-high-candidate AS dashboard-without-imported-maps-candidate
+USER root
+RUN /usr/share/wazuh-dashboard/bin/opensearch-dashboards-plugin remove customImportMapDashboards --allow-root \
+    && test ! -d /usr/share/wazuh-dashboard/plugins/customImportMapDashboards
+USER wazuh-dashboard
+
+FROM node:22.23.5-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS dashboard-runtime
+WORKDIR /patch
+COPY dashboard-node-compat.cjs .
+RUN npm install --ignore-scripts --no-audit --no-fund --save-exact \
+    --install-strategy=nested \
+    decode-uri-component@0.5.1 ip-address@10.7.4 js-cookie@3.0.7 esbuild@0.25.12 uuid@11.1.1 json-2-csv@5.5.11 tar@8.1.2 \
+    && node dashboard-node-compat.cjs prepare-packages
+
+FROM dashboard-without-imported-maps-candidate AS dashboard-zero-high-candidate
+USER root
+COPY --from=dashboard-runtime /usr/local/bin/node /usr/share/wazuh-dashboard/node/bin/node
+RUN --mount=type=bind,from=dashboard-runtime,source=/patch,target=/patches \
+    set -eu; \
+    for package in decode-uri-component ip-address js-cookie tar; do \
+        rm -r -- "node_modules/$package"; \
+        cp -a "/patches/node_modules/$package" "node_modules/$package"; \
+    done; \
+    for directory in plugins/alertingDashboards/node_modules plugins/reportsDashboards/node_modules; do \
+        rm -r -- "$directory/decode-uri-component"; \
+        cp -a /patches/node_modules/decode-uri-component "$directory/decode-uri-component"; \
+    done; \
+    for directory in node_modules node_modules/@elastic/charts/node_modules; do \
+        rm -r -- "$directory/uuid"; \
+        cp -a /patches/uuid-legacy "$directory/uuid"; \
+    done; \
+    for directory in node_modules/aws-sdk/node_modules node_modules/@elastic/eui/node_modules node_modules/node-jose/node_modules plugins/reportsDashboards/node_modules plugins/wazuhCheckUpdates/node_modules plugins/wazuhCore/node_modules; do \
+        rm -r -- "$directory/uuid"; \
+        cp -a /patches/node_modules/uuid "$directory/uuid"; \
+    done; \
+    for directory in plugins/reportsDashboards/node_modules plugins/wazuh/node_modules; do \
+        rm -r -- "$directory/json-2-csv"; \
+        cp -a /patches/node_modules/json-2-csv "$directory/json-2-csv"; \
+    done; \
+    ./node/bin/node /patches/dashboard-node-compat.cjs
+USER wazuh-dashboard
+
+FROM node:22.23.5-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS dashboard-modern-packages
+WORKDIR /patch
+RUN npm install --ignore-scripts --omit=dev --no-audit --no-fund --save-exact --install-strategy=nested \
+    glob@14.0.8 joi@18.3.2 stream-shift@1.0.3 unzipper@0.12.5
+WORKDIR /aws-runtime
+RUN npm install --ignore-scripts --omit=dev --no-audit --no-fund --save-exact \
+    @aws-sdk/credential-provider-node@3.972.100 @aws-crypto/client-node@5.0.2 \
+    @aws-crypto/sha256-js@5.2.0 @smithy/signature-v4@5.7.5
+
+FROM dashboard-zero-high-candidate AS dashboard-all-severity-candidate
+USER root
+COPY dashboard-aws-connector.cjs /usr/share/wazuh-dashboard/src/plugins/data_source/server/legacy/http_aws_es/connector.js
+COPY --from=dashboard-modern-packages /aws-runtime/ /usr/share/wazuh-dashboard/aws-runtime/
+RUN --mount=type=bind,from=dashboard-modern-packages,source=/patch/node_modules,target=/patches \
+    --mount=type=bind,source=dashboard-aws-compat.cjs,target=/tmp/dashboard-aws-compat.cjs \
+    --mount=type=bind,source=dashboard-glob-compat.cjs,target=/tmp/dashboard-glob-compat.cjs \
+    set -eu; \
+    ./node/bin/node -e "require('node:assert/strict').match(require('joi').version, /^18[.]/)"; \
+    for directory in node_modules plugins/reportsDashboards/node_modules; do \
+        rm -r -- "$directory/glob"; \
+        cp -a /patches/glob "$directory/glob"; \
+    done; \
+    ./node/bin/node /tmp/dashboard-glob-compat.cjs; \
+    rm -r -- plugins/reportsDashboards/node_modules/unzipper; \
+    cp -a /patches/unzipper plugins/reportsDashboards/node_modules/unzipper; \
+    ./node/bin/node -e "const assert = require('node:assert/strict'); const unzipper = require('./plugins/reportsDashboards/node_modules/unzipper'); assert.equal(typeof unzipper.Parse, 'function'); assert.equal(typeof unzipper.Open.file, 'function')"; \
+    rm -r -- node_modules/stream-shift; \
+    cp -a /patches/stream-shift node_modules/stream-shift; \
+    ./node/bin/node /tmp/dashboard-aws-compat.cjs prepare-ciphertext; \
+    rm -r -- node_modules/joi node_modules/@aws-crypto/client-node; \
+    cp -a /patches/joi node_modules/joi; \
+    rm -r -- node_modules/aws-sdk node_modules/http-aws-es node_modules/@aws-crypto/kms-keyring-node; \
+    ./node/bin/node /tmp/dashboard-aws-compat.cjs; \
+    rm -- /tmp/dashboard-encryption-test
+USER wazuh-dashboard
+
+FROM node:22-alpine3.24@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS indexer-java-packages
+WORKDIR /patch
+COPY indexer-java-lock.txt .
+RUN set -eu; \
+    while read -r group artifact version checksum; do \
+        file="$artifact-$version.jar"; \
+        repository_path="$(printf '%s' "$group" | tr '.' '/')"; \
+        wget -q "https://repo.maven.apache.org/maven2/$repository_path/$artifact/$version/$file"; \
+        printf '%s  %s\n' "$checksum" "$file" | sha256sum -c -; \
+    done < indexer-java-lock.txt
+
+FROM os-patched AS indexer-java-patched
+USER root
+RUN --mount=type=bind,from=indexer-java-packages,source=/patch,target=/patches \
+    set -eu; \
+    cd /usr/share/wazuh-indexer; \
+    while read -r group artifact version checksum; do \
+        found=false; \
+        for directory in lib lib/tools/* modules/* performance-analyzer-rca/lib plugins/*; do \
+            for original in "$directory/$artifact"-[0-9]*.jar; do \
+                [ -f "$original" ] || continue; \
+                replacement="$directory/$artifact-$version.jar"; \
+                install -o wazuh-indexer -g wazuh-indexer -m 0640 "/patches/$artifact-$version.jar" "$replacement"; \
+                [ "$original" = "$replacement" ] || rm -- "$original"; \
+                found=true; \
+            done; \
+        done; \
+        "$found"; \
+    done < /patches/indexer-java-lock.txt
+USER wazuh-indexer
+
+FROM os-patched AS os-candidate

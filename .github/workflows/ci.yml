@@ -1,0 +1,41 @@
+name: CI - Kasir DevSecOps
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  application_tests:
+    name: Backend tests and frontend build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Backend tests
+        working-directory: backend
+        run: |
+          npm ci
+          npm test
+      - name: Frontend lint and build
+        working-directory: frontend
+        if: ${{ !cancelled() }}
+        run: |
+          npm ci
+          npm run lint
+          npm run build

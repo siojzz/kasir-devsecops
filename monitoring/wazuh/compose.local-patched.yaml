@@ -1,0 +1,10 @@
+services:
+  wazuh.manager:
+    image: sha256:0f01641ff48d231faa3200e0b1e5ce02f6a4edf4e015c4d3657c0ca4321d0b3d
+    pull_policy: never
+  wazuh.indexer:
+    image: sha256:182aa741429cc0e9d29e3a150194b1902340c7e3950ee4cf25daf0addf157eab
+    pull_policy: never
+  wazuh.dashboard:
+    image: sha256:512c75e088fe0206cde331b95366f1f7939aebba6453b90b05bf93b4058cb88a
+    pull_policy: never

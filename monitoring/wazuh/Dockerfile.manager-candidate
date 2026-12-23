@@ -1,0 +1,10 @@
+#checkov:skip=CKV_DOCKER_3:The vendor entrypoint initializes Wazuh daemons with the image's required startup identity.
+FROM wazuh/wazuh-manager:4.14.11@sha256:3d0e5752ea98cb3b036530074cd9851dce6ab1fa01122e0d939226b766389a6d
+
+COPY manager-security-requirements.txt /tmp/manager-security-requirements.txt
+RUN /var/ossec/framework/python/bin/python3 -m pip install --no-cache-dir --only-binary=:all: --no-deps \
+    -r /tmp/manager-security-requirements.txt \
+    && /var/ossec/framework/python/bin/python3 -m pip check
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=45s --retries=3 \
+    CMD /var/ossec/bin/wazuh-control status | grep -Fq 'wazuh-analysisd is running'

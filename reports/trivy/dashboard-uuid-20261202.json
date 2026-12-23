@@ -1,0 +1,127 @@
+{
+  "image": "kasir-wazuh-dashboard:full-scan-candidate",
+  "imageId": "sha256:2673c87d21ce7c83ec85ba3e5c7c6b0af405c218df4f3fd10f25800172872c6c",
+  "count": 10,
+  "findings": [
+    {
+      "id": "GHSA-j965-2qgj-vjmq",
+      "severity": "LOW",
+      "status": "affected",
+      "package": "aws-sdk",
+      "installed": "2.1271.0",
+      "fixed": null,
+      "target": "Node.js",
+      "type": "node-pkg",
+      "path": "usr/share/wazuh-dashboard/node_modules/aws-sdk/package.json",
+      "advisory": "https://github.com/advisories/GHSA-j965-2qgj-vjmq"
+    },
+    {
+      "id": "CVE-2026-48038",
+      "severity": "MEDIUM",
+      "status": "fixed",
+      "package": "joi",
+      "installed": "14.3.1",
+      "fixed": "18.2.1, 17.13.4",
+      "target": "Node.js",
+      "type": "node-pkg",
+      "path": "usr/share/wazuh-dashboard/node_modules/joi/package.json",
+      "advisory": "https://avd.aquasec.com/nvd/cve-2026-48038"
+    },
+    {
+      "id": "CVE-2026-90771",
+      "severity": "MEDIUM",
+      "status": "fixed",
+      "package": "joi",
+      "installed": "14.3.1",
+      "fixed": "17.13.8, 18.2.9",
+      "target": "Node.js",
+      "type": "node-pkg",
+      "path": "usr/share/wazuh-dashboard/node_modules/joi/package.json",
+      "advisory": "https://avd.aquasec.com/nvd/cve-2026-90771"
+    },
+    {
+      "id": "CVE-2026-9673",
+      "severity": "MEDIUM",
+      "status": "fixed",
+      "package": "json-2-csv",
+      "installed": "3.20.0",
+      "fixed": "5.5.11",
+      "target": "Node.js",
+      "type": "node-pkg",
+      "path": "usr/share/wazuh-dashboard/plugins/reportsDashboards/node_modules/json-2-csv/package.json",
+      "advisory": "https://avd.aquasec.com/nvd/cve-2026-9673"
+    },
+    {
+      "id": "CVE-2026-9673",
+      "severity": "MEDIUM",
+      "status": "fixed",
+      "package": "json-2-csv",
+      "installed": "3.20.0",
+      "fixed": "5.5.11",
+      "target": "Node.js",
+      "type": "node-pkg",
+      "path": "usr/share/wazuh-dashboard/plugins/wazuh/node_modules/json-2-csv/package.json",
+      "advisory": "https://avd.aquasec.com/nvd/cve-2026-9673"
+    },
+    {
+      "id": "CVE-2026-41907",
+      "severity": "MEDIUM",
+      "status": "fixed",
+      "package": "uuid",
+      "installed": "3.3.2",
+      "fixed": "11.1.1, 12.0.1, 13.0.1",
+      "target": "Node.js",
+      "type": "node-pkg",
+      "path": "usr/share/wazuh-dashboard/node_modules/uuid/package.json",
+      "advisory": "https://avd.aquasec.com/nvd/cve-2026-41907"
+    },
+    {
+      "id": "CVE-2026-41907",
+      "severity": "MEDIUM",
+      "status": "fixed",
+      "package": "uuid",
+      "installed": "3.4.0",
+      "fixed": "11.1.1, 12.0.1, 13.0.1",
+      "target": "Node.js",
+      "type": "node-pkg",
+      "path": "usr/share/wazuh-dashboard/node_modules/@elastic/charts/node_modules/uuid/package.json",
+      "advisory": "https://avd.aquasec.com/nvd/cve-2026-41907"
+    },
+    {
+      "id": "CVE-2026-41907",
+      "severity": "MEDIUM",
+      "status": "fixed",
+      "package": "uuid",
+      "installed": "8.0.0",
+      "fixed": "11.1.1, 12.0.1, 13.0.1",
+      "target": "Node.js",
+      "type": "node-pkg",
+      "path": "usr/share/wazuh-dashboard/node_modules/aws-sdk/node_modules/uuid/package.json",
+      "advisory": "https://avd.aquasec.com/nvd/cve-2026-41907"
+    },
+    {
+      "id": "CVE-2026-41907",
+      "severity": "MEDIUM",
+      "status": "fixed",
+      "package": "uuid",
+      "installed": "9.0.0",
+      "fixed": "11.1.1, 12.0.1, 13.0.1",
+      "target": "Node.js",
+      "type": "node-pkg",
+      "path": "usr/share/wazuh-dashboard/node_modules/@elastic/eui/node_modules/uuid/package.json",
+      "advisory": "https://avd.aquasec.com/nvd/cve-2026-41907"
+    },
+    {
+      "id": "CVE-2026-41907",
+      "severity": "MEDIUM",
+      "status": "fixed",
+      "package": "uuid",
+      "installed": "9.0.0",
+      "fixed": "11.1.1, 12.0.1, 13.0.1",
+      "target": "Node.js",
+      "type": "node-pkg",
+      "path": "usr/share/wazuh-dashboard/node_modules/node-jose/node_modules/uuid/package.json",
+      "advisory": "https://avd.aquasec.com/nvd/cve-2026-41907"
+    }
+  ]
+}

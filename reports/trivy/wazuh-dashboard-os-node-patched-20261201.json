@@ -1,0 +1,29 @@
+{
+    "imageId":  "sha256:8febe380d53f093cafcca06039a091bef492ae95bd5ed10a9346ad211a558445",
+    "targets":  [
+                    {
+                        "type":  "amazon",
+                        "target":  "sha256:8febe380d53f093cafcca06039a091bef492ae95bd5ed10a9346ad211a558445 (amazon 2023.12.20260930 (Amazon Linux))",
+                        "high":  0,
+                        "critical":  0,
+                        "CriticalDetails":  [
+
+                                            ]
+                    },
+                    {
+                        "type":  "node-pkg",
+                        "target":  "Node.js",
+                        "high":  60,
+                        "critical":  1,
+                        "CriticalDetails":  [
+                                                {
+                                                    "VulnerabilityID":  "CVE-2026-85061",
+                                                    "PkgName":  "maplibre-gl",
+                                                    "PkgPath":  "usr/share/wazuh-dashboard/plugins/customImportMapDashboards/node_modules/maplibre-gl/package.json",
+                                                    "InstalledVersion":  "2.4.0",
+                                                    "FixedVersion":  "6.4.1"
+                                                }
+                                            ]
+                    }
+                ]
+}

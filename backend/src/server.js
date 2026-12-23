@@ -1,12 +1,13 @@
 
 require('dotenv').config()
+const { databaseUrl, csrfSecret } = require('./config/secrets')
 
-if (!process.env.DATABASE_URL) {
-  throw new Error('DATABASE_URL belum diisi di backend/.env')
+if (!databaseUrl) {
+  throw new Error('Atur DATABASE_URL atau DATABASE_URL_FILE')
 }
 
-if (!process.env.CSRF_SECRET || process.env.CSRF_SECRET.length < 32) {
-  throw new Error('CSRF_SECRET harus diisi nilai acak minimal 32 karakter')
+if (!csrfSecret || csrfSecret.length < 32) {
+  throw new Error('Atur CSRF_SECRET atau CSRF_SECRET_FILE dengan nilai acak minimal 32 karakter')
 }
 
 const express = require('express')

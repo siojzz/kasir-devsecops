@@ -1,0 +1,305 @@
+[
+  {
+    "image": "kasir-alertmanager:full-scan-candidate",
+    "imageId": "sha256:bc1e6954d9c1ad4f9bd6cf48a26016c37e0f617a41a21841233763a2fa609788",
+    "count": 0,
+    "findings": []
+  },
+  {
+    "image": "kasir-blackbox:full-scan-candidate",
+    "imageId": "sha256:46afb58d441e72582ca96f3856e4f975fb40b2692d706ea3e0a3b836b6b899e9",
+    "count": 0,
+    "findings": []
+  },
+  {
+    "image": "kasir-grafana:full-scan-candidate",
+    "imageId": "sha256:2c370bd88977d4980ccc3afa74f023c2c2903ead45a8dccd9fb6749e527db337",
+    "count": 2,
+    "findings": [
+      {
+        "id": "GO-2026-5932",
+        "severity": "UNKNOWN",
+        "status": "fixed",
+        "package": "golang.org/x/crypto",
+        "installed": "v0.58.0",
+        "fixed": "0.58.1-0.20261009181718-2f1f834330b2",
+        "target": "usr/share/grafana/bin/grafana",
+        "type": "gobinary",
+        "path": null,
+        "advisory": null
+      },
+      {
+        "id": "CVE-2026-97054",
+        "severity": "MEDIUM",
+        "status": "fixed",
+        "package": "stdlib",
+        "installed": "v1.27.3",
+        "fixed": "1.26.11, 1.27.4",
+        "target": "usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64",
+        "type": "gobinary",
+        "path": null,
+        "advisory": "https://avd.aquasec.com/nvd/cve-2026-97054"
+      }
+    ]
+  },
+  {
+    "image": "kasir-prometheus:full-scan-candidate",
+    "imageId": "sha256:b5e10e25f2760eb6079d9210589ce10bc0ca2b065a430cb6658b22be5e2d87a7",
+    "count": 0,
+    "findings": []
+  },
+  {
+    "image": "kasir-pushgateway:full-scan-candidate",
+    "imageId": "sha256:0f037120eb6054401bedbf00aaf2e3cec5677fdfeeadd6bd6d048facbe7bc544",
+    "count": 0,
+    "findings": []
+  },
+  {
+    "image": "kasir-wazuh-dashboard:full-scan-candidate",
+    "imageId": "sha256:dead35781a58f3583462b7f79c12454aa820c0b00ca7fa33703ecc6df057c89b",
+    "count": 13,
+    "findings": [
+      {
+        "id": "GHSA-j965-2qgj-vjmq",
+        "severity": "LOW",
+        "status": "affected",
+        "package": "aws-sdk",
+        "installed": "2.1271.0",
+        "fixed": null,
+        "target": "Node.js",
+        "type": "node-pkg",
+        "path": "usr/share/wazuh-dashboard/node_modules/aws-sdk/package.json",
+        "advisory": "https://github.com/advisories/GHSA-j965-2qgj-vjmq"
+      },
+      {
+        "id": "CVE-2026-48038",
+        "severity": "MEDIUM",
+        "status": "fixed",
+        "package": "joi",
+        "installed": "14.3.1",
+        "fixed": "18.2.1, 17.13.4",
+        "target": "Node.js",
+        "type": "node-pkg",
+        "path": "usr/share/wazuh-dashboard/node_modules/joi/package.json",
+        "advisory": "https://avd.aquasec.com/nvd/cve-2026-48038"
+      },
+      {
+        "id": "CVE-2026-90771",
+        "severity": "MEDIUM",
+        "status": "fixed",
+        "package": "joi",
+        "installed": "14.3.1",
+        "fixed": "17.13.8, 18.2.9",
+        "target": "Node.js",
+        "type": "node-pkg",
+        "path": "usr/share/wazuh-dashboard/node_modules/joi/package.json",
+        "advisory": "https://avd.aquasec.com/nvd/cve-2026-90771"
+      },
+      {
+        "id": "CVE-2026-9673",
+        "severity": "MEDIUM",
+        "status": "fixed",
+        "package": "json-2-csv",
+        "installed": "3.20.0",
+        "fixed": "5.5.11",
+        "target": "Node.js",
+        "type": "node-pkg",
+        "path": "usr/share/wazuh-dashboard/plugins/reportsDashboards/node_modules/json-2-csv/package.json",
+        "advisory": "https://avd.aquasec.com/nvd/cve-2026-9673"
+      },
+      {
+        "id": "CVE-2026-9673",
+        "severity": "MEDIUM",
+        "status": "fixed",
+        "package": "json-2-csv",
+        "installed": "3.20.0",
+        "fixed": "5.5.11",
+        "target": "Node.js",
+        "type": "node-pkg",
+        "path": "usr/share/wazuh-dashboard/plugins/wazuh/node_modules/json-2-csv/package.json",
+        "advisory": "https://avd.aquasec.com/nvd/cve-2026-9673"
+      },
+      {
+        "id": "CVE-2026-41907",
+        "severity": "MEDIUM",
+        "status": "fixed",
+        "package": "uuid",
+        "installed": "3.3.2",
+        "fixed": "11.1.1, 12.0.1, 13.0.1",
+        "target": "Node.js",
+        "type": "node-pkg",
+        "path": "usr/share/wazuh-dashboard/node_modules/uuid/package.json",
+        "advisory": "https://avd.aquasec.com/nvd/cve-2026-41907"
+      },
+      {
+        "id": "CVE-2026-41907",
+        "severity": "MEDIUM",
+        "status": "fixed",
+        "package": "uuid",
+        "installed": "3.4.0",
+        "fixed": "11.1.1, 12.0.1, 13.0.1",
+        "target": "Node.js",
+        "type": "node-pkg",
+        "path": "usr/share/wazuh-dashboard/node_modules/@elastic/charts/node_modules/uuid/package.json",
+        "advisory": "https://avd.aquasec.com/nvd/cve-2026-41907"
+      },
+      {
+        "id": "CVE-2026-41907",
+        "severity": "MEDIUM",
+        "status": "fixed",
+        "package": "uuid",
+        "installed": "8.0.0",
+        "fixed": "11.1.1, 12.0.1, 13.0.1",
+        "target": "Node.js",
+        "type": "node-pkg",
+        "path": "usr/share/wazuh-dashboard/node_modules/aws-sdk/node_modules/uuid/package.json",
+        "advisory": "https://avd.aquasec.com/nvd/cve-2026-41907"
+      },
+      {
+        "id": "CVE-2026-41907",
+        "severity": "MEDIUM",
+        "status": "fixed",
+        "package": "uuid",
+        "installed": "8.3.2",
+        "fixed": "11.1.1, 12.0.1, 13.0.1",
+        "target": "Node.js",
+        "type": "node-pkg",
+        "path": "usr/share/wazuh-dashboard/plugins/reportsDashboards/node_modules/uuid/package.json",
+        "advisory": "https://avd.aquasec.com/nvd/cve-2026-41907"
+      },
+      {
+        "id": "CVE-2026-41907",
+        "severity": "MEDIUM",
+        "status": "fixed",
+        "package": "uuid",
+        "installed": "8.3.2",
+        "fixed": "11.1.1, 12.0.1, 13.0.1",
+        "target": "Node.js",
+        "type": "node-pkg",
+        "path": "usr/share/wazuh-dashboard/plugins/wazuhCheckUpdates/node_modules/uuid/package.json",
+        "advisory": "https://avd.aquasec.com/nvd/cve-2026-41907"
+      },
+      {
+        "id": "CVE-2026-41907",
+        "severity": "MEDIUM",
+        "status": "fixed",
+        "package": "uuid",
+        "installed": "8.3.2",
+        "fixed": "11.1.1, 12.0.1, 13.0.1",
+        "target": "Node.js",
+        "type": "node-pkg",
+        "path": "usr/share/wazuh-dashboard/plugins/wazuhCore/node_modules/uuid/package.json",
+        "advisory": "https://avd.aquasec.com/nvd/cve-2026-41907"
+      },
+      {
+        "id": "CVE-2026-41907",
+        "severity": "MEDIUM",
+        "status": "fixed",
+        "package": "uuid",
+        "installed": "9.0.0",
+        "fixed": "11.1.1, 12.0.1, 13.0.1",
+        "target": "Node.js",
+        "type": "node-pkg",
+        "path": "usr/share/wazuh-dashboard/node_modules/@elastic/eui/node_modules/uuid/package.json",
+        "advisory": "https://avd.aquasec.com/nvd/cve-2026-41907"
+      },
+      {
+        "id": "CVE-2026-41907",
+        "severity": "MEDIUM",
+        "status": "fixed",
+        "package": "uuid",
+        "installed": "9.0.0",
+        "fixed": "11.1.1, 12.0.1, 13.0.1",
+        "target": "Node.js",
+        "type": "node-pkg",
+        "path": "usr/share/wazuh-dashboard/node_modules/node-jose/node_modules/uuid/package.json",
+        "advisory": "https://avd.aquasec.com/nvd/cve-2026-41907"
+      }
+    ]
+  },
+  {
+    "image": "kasir-wazuh-indexer:full-scan-candidate",
+    "imageId": "sha256:59ec76323a18a018deb2516817500303e6a9a99c20670d552bda7140dd506f88",
+    "count": 0,
+    "findings": []
+  },
+  {
+    "image": "kasir-wazuh-manager:full-scan-candidate",
+    "imageId": "sha256:005944516422aa4545636d95fba2421280f5a1474eb2176ffc0434f87e995df7",
+    "count": 6,
+    "findings": [
+      {
+        "id": "CVE-2026-85747",
+        "severity": "MEDIUM",
+        "status": "affected",
+        "package": "github.com/docker/distribution",
+        "installed": "v2.8.2+incompatible",
+        "fixed": null,
+        "target": "usr/share/filebeat/bin/filebeat",
+        "type": "gobinary",
+        "path": null,
+        "advisory": "https://avd.aquasec.com/nvd/cve-2026-85747"
+      },
+      {
+        "id": "CVE-2025-68388",
+        "severity": "HIGH",
+        "status": "fixed",
+        "package": "github.com/elastic/beats/v7",
+        "installed": "v7.0.0-20210112191753-aacf9ecd9c49+dirty",
+        "fixed": "7.0.0-alpha2.0.20251209162832-28cfc80d2f4e",
+        "target": "usr/share/filebeat/bin/filebeat",
+        "type": "gobinary",
+        "path": null,
+        "advisory": "https://avd.aquasec.com/nvd/cve-2025-68388"
+      },
+      {
+        "id": "CVE-2025-68383",
+        "severity": "MEDIUM",
+        "status": "fixed",
+        "package": "github.com/elastic/beats/v7",
+        "installed": "v7.0.0-20210112191753-aacf9ecd9c49+dirty",
+        "fixed": "8.19.9, 9.1.9, 9.2.3, 7.0.0-alpha2.0.20251204214633-dd3af18220bf",
+        "target": "usr/share/filebeat/bin/filebeat",
+        "type": "gobinary",
+        "path": null,
+        "advisory": "https://avd.aquasec.com/nvd/cve-2025-68383"
+      },
+      {
+        "id": "CVE-2026-0528",
+        "severity": "MEDIUM",
+        "status": "fixed",
+        "package": "github.com/elastic/beats/v7",
+        "installed": "v7.0.0-20210112191753-aacf9ecd9c49+dirty",
+        "fixed": "7.0.0-alpha2.0.20251217054608-6e42552a23ce, 8.19.10, 9.1.10, 9.2.4",
+        "target": "usr/share/filebeat/bin/filebeat",
+        "type": "gobinary",
+        "path": null,
+        "advisory": "https://avd.aquasec.com/nvd/cve-2026-0528"
+      },
+      {
+        "id": "CVE-2026-26931",
+        "severity": "MEDIUM",
+        "status": "fixed",
+        "package": "github.com/elastic/beats/v7",
+        "installed": "v7.0.0-20210112191753-aacf9ecd9c49+dirty",
+        "fixed": "7.0.0-alpha2.0.20260112100137-de072c4e371e",
+        "target": "usr/share/filebeat/bin/filebeat",
+        "type": "gobinary",
+        "path": null,
+        "advisory": "https://avd.aquasec.com/nvd/cve-2026-26931"
+      },
+      {
+        "id": "CVE-2026-26933",
+        "severity": "MEDIUM",
+        "status": "fixed",
+        "package": "github.com/elastic/beats/v7",
+        "installed": "v7.0.0-20210112191753-aacf9ecd9c49+dirty",
+        "fixed": "7.0.0-alpha2.0.20260126223743-dec1b31111ec",
+        "target": "usr/share/filebeat/bin/filebeat",
+        "type": "gobinary",
+        "path": null,
+        "advisory": "https://avd.aquasec.com/nvd/cve-2026-26933"
+      }
+    ]
+  }
+]

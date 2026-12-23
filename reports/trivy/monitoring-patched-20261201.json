@@ -1,0 +1,62 @@
+[
+    {
+        "Service":  "blackbox-exporter",
+        "ImageID":  "sha256:4679070f6a7aebcb444ce48c06fda610860ef6f7a2c5acf9102c88a10e807bc2",
+        "Total":  2,
+        "High":  0,
+        "Critical":  0,
+        "Targets":  [
+                        "bin/blackbox_exporter"
+                    ]
+    },
+    {
+        "Service":  "pushgateway",
+        "ImageID":  "sha256:dabba7d4130c0440bf548e79b0219162a78ce692b5ba386b83d8488864b52992",
+        "Total":  2,
+        "High":  0,
+        "Critical":  0,
+        "Targets":  [
+                        "bin/pushgateway"
+                    ]
+    },
+    {
+        "Service":  "grafana",
+        "ImageID":  "sha256:8a5f5f90e2e43a9586890688d6315cf8173492c799007bcdacd97c04906b5b21",
+        "Total":  21,
+        "High":  0,
+        "Critical":  0,
+        "Targets":  [
+                        "sha256:8a5f5f90e2e43a9586890688d6315cf8173492c799007bcdacd97c04906b5b21 (alpine 3.24.4)",
+                        "Node.js",
+                        "usr/share/grafana/bin/grafana",
+                        "usr/share/grafana/data/plugins-bundled/cloudwatch/gpx_grafana_cloudwatch_datasource_linux_amd64",
+                        "usr/share/grafana/data/plugins-bundled/elasticsearch/gpx_grafana_elasticsearch_datasource_linux_amd64",
+                        "usr/share/grafana/data/plugins-bundled/influxdb/gpx_grafana_influxdb_datasource_linux_amd64",
+                        "usr/share/grafana/data/plugins-bundled/prometheus/gpx_grafana-prometheus-datasource_linux_amd64",
+                        "usr/share/grafana/data/plugins-bundled/stackdriver/gpx_grafana_cloudmonitoring_datasource_linux_amd64",
+                        "usr/share/grafana/data/plugins-bundled/zipkin/gpx_grafana-zipkin-datasource_linux_amd64"
+                    ]
+    },
+    {
+        "Service":  "alertmanager",
+        "ImageID":  "sha256:a20a5990075be86a84253c5a5b33faf3c2d79e1592dc290d4c1311d2c0516dca",
+        "Total":  6,
+        "High":  0,
+        "Critical":  0,
+        "Targets":  [
+                        "bin/alertmanager",
+                        "bin/amtool"
+                    ]
+    },
+    {
+        "Service":  "prometheus",
+        "ImageID":  "sha256:b29dd8dd46f7342913b7d065fea4783de9464aeda27b8a8b8bb8ed4dbe2a589b",
+        "Total":  4,
+        "High":  0,
+        "Critical":  0,
+        "Targets":  [
+                        "bin/prometheus",
+                        "bin/promtool"
+                    ]
+    }
+]
