@@ -2,6 +2,7 @@ pip==26.3
 PyJWT==2.15.0
 anyio==4.14.2
 certifi==2026.10.18
+docutils==0.23.1
 msgpack==1.2.3
 multidict==6.9.1
 pyasn1==0.6.5
