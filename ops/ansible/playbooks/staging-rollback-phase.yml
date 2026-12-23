@@ -1,0 +1,90 @@
+---
+- name: Remove the baseline staging container before rollback
+  ansible.builtin.command:
+    argv: [docker, rm, -f, "{{ staged_container_id }}"]
+  changed_when: true
+  when: release.item.phase == 'AFTER'
+
+- name: Start the selected image in staging
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --detach
+      - --name
+      - "{{ staging_container }}"
+      - --label
+      - "kasir.rollback.demo={{ staging_container }}"
+      - --network
+      - "{{ test_network }}"
+      - --read-only
+      - --cap-drop=ALL
+      - --security-opt=no-new-privileges:true
+      - --tmpfs=/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+      - --health-interval=2s
+      - --env=NODE_ENV=production
+      - --env=PORT=3000
+      - --env=DATABASE_URL
+      - --env=CSRF_SECRET
+      - "{{ release.stdout }}"
+  environment:
+    DATABASE_URL: "{{ staging_db_url }}"
+    CSRF_SECRET: "{{ staging_csrf_secret }}"
+  register: staging_run
+  changed_when: true
+  no_log: true
+
+- name: Remember the exact staging container ID
+  ansible.builtin.set_fact:
+    staged_container_id: "{{ staging_run.stdout }}"
+
+- name: Wait for staging container health
+  ansible.builtin.command:
+    argv:
+      - docker
+      - inspect
+      - --format
+      - "{{ '{{' }}.State.Health.Status{{ '}}' }}"
+      - "{{ staged_container_id }}"
+  register: staging_health
+  changed_when: false
+  until: staging_health.stdout == 'healthy'
+  retries: 20
+  delay: 2
+
+- name: Read the actual image ID of the staging container
+  ansible.builtin.command:
+    argv:
+      - docker
+      - inspect
+      - --format
+      - "{{ '{{' }}.Image{{ '}}' }}"
+      - "{{ staged_container_id }}"
+  register: actual_staging_image
+  changed_when: false
+
+- name: Check the staging API
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - "{{ staged_container_id }}"
+      - /nodejs/bin/node
+      - -e
+      - >-
+        fetch('http://127.0.0.1:3000/api/health', {signal: AbortSignal.timeout(5000)})
+        .then(async r => { if (!r.ok) process.exit(1); console.log(await r.text()); })
+        .catch(() => process.exit(1));
+  register: staging_api
+  changed_when: false
+
+- name: Prove the selected image is running and serving requests
+  ansible.builtin.assert:
+    that:
+      - actual_staging_image.stdout == release.stdout
+      - (staging_api.stdout | from_json).status == 'ok'
+    success_msg: >-
+      {{ release.item.phase }} | {{ release.item.image }} |
+      image_id={{ actual_staging_image.stdout }} |
+      container_health={{ staging_health.stdout }} |
+      GET /api/health={{ staging_api.stdout }}

@@ -22,6 +22,56 @@ docker compose -f docker-compose.yml -f docker-compose.hardened.yml exec backend
 
 Jalankan rehearsal terisolasi sebelum presentasi dan siapkan [laporan remediasi](../reports/remediasi-devsecops-20261201.md) sebagai bukti cadangan.
 
+## Rollback antar-image dari checkout baru
+
+Gunakan Bash di Linux atau WSL dengan Docker aktif, Ansible, Git, dan OpenSSL. Jalankan dari root repo pada branch `fix/ci-workflow-categories`. Gunakan clone dengan riwayat lengkap agar commit kandidat `5e68e62` tersedia.
+
+```bash
+docker build -f backend/Dockerfile -t kasir-backend:release-scan-candidate .
+
+rollback_src="$(mktemp -d)"
+git archive 5e68e6214076355f90231563edf0201a1cdfa232 | tar -x -C "$rollback_src"
+cp .dockerignore "$rollback_src/.dockerignore"
+cp backend/Dockerfile "$rollback_src/backend/Dockerfile"
+docker build -f "$rollback_src/backend/Dockerfile" \
+  -t kasir-backend:rollback-candidate-5e68e62 "$rollback_src"
+```
+
+Kandidat menggunakan kode backend lama dan Dockerfile dari branch demo karena commit kandidat belum memiliki Dockerfile backend. Siapkan database uji sekali pada instalasi baru. Perintah berikut membuat jaringan internal dan database staging tanpa port host.
+
+```bash
+docker network create --internal kasir-rollback-test-net
+docker volume create kasir-rollback-test-data
+export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+docker run -d --name kasir-rollback-test-db \
+  --network kasir-rollback-test-net \
+  -e POSTGRES_USER=rollback_test -e POSTGRES_DB=kasir_rollback_test \
+  -e POSTGRES_PASSWORD \
+  -v kasir-rollback-test-data:/var/lib/postgresql \
+  --health-cmd 'pg_isready -h 127.0.0.1 -U rollback_test -d kasir_rollback_test' \
+  --health-interval 2s --health-retries 20 postgres:18
+```
+
+Ulangi perintah inspeksi sampai hasilnya `healthy`. Migrasi dilakukan pada database staging. Jalankan blok ini dari shell yang sama agar kata sandi yang baru dibuat masih tersedia.
+
+```bash
+docker inspect -f '{{.State.Health.Status}}' kasir-rollback-test-db
+export DATABASE_URL="postgresql://rollback_test:${POSTGRES_PASSWORD}@kasir-rollback-test-db:5432/kasir_rollback_test"
+docker run --rm --network kasir-rollback-test-net -e DATABASE_URL \
+  kasir-backend:release-scan-candidate scripts/migrate.js
+unset DATABASE_URL POSTGRES_PASSWORD
+```
+
+Untuk mengulang demonstrasi, jalankan database uji yang sudah dibuat dengan `docker start kasir-rollback-test-db`, tunggu status `healthy`, lalu jalankan:
+
+```bash
+ansible-playbook -i ops/ansible/inventory/inventory.ini \
+  -e "ansible_python_interpreter=$(command -v python3)" \
+  ops/ansible/playbooks/demo-staging-rollback.yml
+```
+
+Tunjukkan baris `BEFORE` dan `AFTER`. Image ID harus berbeda dan kedua fase harus melaporkan `container_health=healthy` serta `GET /api/health={"status":"ok"}`. Playbook membersihkan container backend sementara setelah demonstrasi. Database uji dapat dihentikan dengan `docker stop kasir-rollback-test-db`.
+
 ## Bukti per kategori di GitHub Actions
 
 Buka **Kasir DevSecOps - Required Checks** untuk melihat semua pemeriksaan pada commit yang sama. Untuk menunjukkan satu kontrol, pilih kategori di sidebar dan gunakan run pada branch yang sedang dipresentasikan.
