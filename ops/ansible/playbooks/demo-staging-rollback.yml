@@ -93,6 +93,10 @@
           loop_control:
             loop_var: release
             label: "{{ release.item.phase }} / {{ release.item.image }}"
+      rescue:
+        - name: Report unsuccessful staging verification
+          ansible.builtin.fail:
+            msg: "Staging rollback failed during {{ ansible_failed_task.name | default('verification') }}. The cleanup step removes the temporary backend."
       always:
         - name: Find only the temporary staging container created by this demo
           ansible.builtin.command:
